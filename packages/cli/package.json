@@ -1,0 +1,36 @@
+{
+  "name": "create-cisco-authkit",
+  "version": "0.1.0",
+  "description": "Create a new Cisco Authentication Kit project",
+  "private": false,
+  "bin": {
+    "create-cisco-authkit": "./dist/index.js"
+  },
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "templates"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.9.0",
+    "picocolors": "^1.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.5.0"
+  },
+  "keywords": [
+    "cisco",
+    "authentication",
+    "openid-connect",
+    "oidc",
+    "cli"
+  ],
+  "author": "Cisco Systems",
+  "license": "Apache-2.0"
+}

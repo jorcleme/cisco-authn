@@ -1,0 +1,13 @@
+packages/cli/templates/framework-wiring/sveltekit/src/lib/server/auth.ts:  cookies.set('cisco_session', sessionData, {
+packages/cli/templates/framework-wiring/sveltekit/src/lib/server/auth.ts-    httpOnly: true,
+packages/cli/templates/framework-wiring/sveltekit/src/lib/server/auth.ts-    secure: import.meta.env.PROD, // In production, this should be true. Scaffolder handles PROD check if needed.
+packages/cli/templates/framework-wiring/sveltekit/src/lib/server/auth.ts-    sameSite: 'strict',
+packages/cli/templates/framework-wiring/sveltekit/src/lib/server/auth.ts-    path: '/',
+packages/cli/templates/framework-wiring/sveltekit/src/lib/server/auth.ts-    maxAge: 60 * 60 * 8, // 8 hours
+--
+packages/cli/templates/framework-wiring/sveltekit/src/routes/auth/login/+server.ts:  cookies.set('oidc_state', state, {
+packages/cli/templates/framework-wiring/sveltekit/src/routes/auth/login/+server.ts-    path: '/',
+packages/cli/templates/framework-wiring/sveltekit/src/routes/auth/login/+server.ts-    httpOnly: true,
+packages/cli/templates/framework-wiring/sveltekit/src/routes/auth/login/+server.ts-    secure: import.meta.env.PROD,
+packages/cli/templates/framework-wiring/sveltekit/src/routes/auth/login/+server.ts-    sameSite: 'strict',
+packages/cli/templates/framework-wiring/sveltekit/src/routes/auth/login/+server.ts-    maxAge: 60 * 5, // 5 minutes

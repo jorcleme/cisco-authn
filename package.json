@@ -1,0 +1,26 @@
+{
+  "name": "cisco-authkit",
+  "version": "0.0.1",
+  "description": "Cisco authentication toolkit with OpenID Connect support",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "test": "turbo run test",
+    "lint": "turbo run lint"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "turbo": "^1.13.0"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  }
+}

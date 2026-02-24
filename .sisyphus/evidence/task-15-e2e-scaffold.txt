@@ -1,0 +1,8 @@
+┌  create-cisco-authkit v0.1.0
+┌  create-cisco-authkit
+[?25l│
+◆  What is your user audience?
+│
+└
+Timeout - closing CLI
+CLI exited with code null

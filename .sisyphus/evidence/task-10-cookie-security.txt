@@ -1,0 +1,2 @@
+packages/cli/templates/framework-wiring/sveltekit/src/lib/server/auth.ts:47:  cookies.set('cisco_session', sessionData, {
+packages/cli/templates/framework-wiring/sveltekit/src/routes/auth/login/+server.ts:9:  cookies.set('oidc_state', state, {
