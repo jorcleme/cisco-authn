@@ -17,7 +17,7 @@ export type Provider = 'duo' | 'okta' | 'non-workforce';
 export type AppType = 'native' | 'spa' | 'web-app' | 'api';
 export type Integration = 'openid' | 'saml';
 export type ApiPattern = 'app-to-app' | 'mashery' | 'mulesoft';
-export type Framework = 'sveltekit' | 'nextjs' | 'nuxt' | 'python' | 'ts-lib';
+export type Framework = 'sveltekit' | 'nextjs' | 'react-router' | 'tanstack' | 'react-spa' | 'vanilla';
 export type DetectedFramework = Framework | null;
 export type PackageManager = 'bun' | 'npm' | 'yarn' | 'pnpm';
 
@@ -213,13 +213,12 @@ export type IntegrationKey =
   | 'client-credentials-raw';
 
 export function deriveIntegrationKey(config: Pick<AuthConfig, 'appType' | 'integration' | 'framework'>): IntegrationKey {
-  const { appType, integration, framework } = config;
+  const { appType, integration } = config;
   if (appType === 'api') return 'client-credentials-raw';
   if (appType === 'spa' || appType === 'native') return 'oidc-client-ts';
   if (appType === 'web-app') {
     if (integration === 'saml') return 'node-saml';
-    const authjsFrameworks: Framework[] = ['sveltekit', 'nextjs', 'nuxt'];
-    if (authjsFrameworks.includes(framework)) return 'authjs';
+    return 'authjs';
   }
   return 'authjs';
 }
