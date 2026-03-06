@@ -10,7 +10,7 @@ import { installMachine } from '../machine/install-machine.js';
 import type { DetectOutput, ScaffoldOutput, ValidateOutput } from '../machine/install-machine.types.js';
 import { createActor, fromPromise } from 'xstate';
 
-function mergeCredentials(config: AuthConfig, activeEnvCreds: AuthCredentials | null): AuthConfig {
+export function mergeCredentials(config: AuthConfig, activeEnvCreds: AuthCredentials | null): AuthConfig {
   if (!activeEnvCreds) return config;
 
   const existing = config.credentials ?? {};
