@@ -1,0 +1,39 @@
+import { z } from 'zod';
+
+export const EventTypeSchema = z.enum([
+  'cli:start',
+  'detection:start',
+  'detection:complete',
+  'detection:failed',
+  'prompting:start',
+  'prompting:complete',
+  'env:loaded',
+  'scaffold:start',
+  'scaffold:file',
+  'scaffold:complete',
+  'validation:start',
+  'validation:complete',
+  'retry:prompt-shown',
+  'retry:confirmed',
+  'retry:cancelled',
+  'done',
+  'error',
+  'env:added',
+  'env:switched',
+  'env:list',
+  'env:removed',
+]);
+
+export const EventLevelSchema = z.enum(['info', 'warn', 'error', 'success']);
+
+export const NDJSONEventSchema = z.object({
+  schemaVersion: z.literal(1),
+  type: EventTypeSchema,
+  ts: z.number(),
+  level: EventLevelSchema,
+  payload: z.record(z.string(), z.unknown()),
+});
+
+export type NDJSONEvent = z.infer<typeof NDJSONEventSchema>;
+export type NDJSONEventType = z.infer<typeof EventTypeSchema>;
+export type NDJSONEventLevel = z.infer<typeof EventLevelSchema>;
