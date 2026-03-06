@@ -55,22 +55,22 @@ describe('scaffolder.ts', () => {
       expect(paths.integrationSharedDir).toContain('integrations/client-credentials-raw/shared');
     });
 
-    test('returns correct paths for SPA (oidc-client-ts)', () => {
-      const config: AuthConfig = {
-        audience: 'non-workforce',
-        provider: 'non-workforce',
-        appType: 'spa',
-        authFlow: 'auth-code-pkce',
-        framework: 'nuxt',
-      };
+  test('returns correct paths for SPA (oidc-client-ts)', () => {
+    const config: AuthConfig = {
+      audience: 'non-workforce',
+      provider: 'non-workforce',
+      appType: 'spa',
+      authFlow: 'auth-code-pkce',
+      framework: 'react-spa',
+    };
 
-      const paths = resolveTemplatePaths(config);
+    const paths = resolveTemplatePaths(config);
 
-      expect(paths.sharedDir).toContain('shared');
-      expect(paths.frameworkBaseDir).toContain('frameworks/nuxt/base/src');
-      expect(paths.integrationFrameworkDir).toContain('integrations/oidc-client-ts/nuxt/src');
-      expect(paths.integrationSharedDir).toContain('integrations/oidc-client-ts/shared');
-    });
+    expect(paths.sharedDir).toContain('shared');
+    expect(paths.frameworkBaseDir).toContain('frameworks/react-spa/base/src');
+    expect(paths.integrationFrameworkDir).toContain('integrations/oidc-client-ts/react-spa/src');
+    expect(paths.integrationSharedDir).toContain('integrations/oidc-client-ts/shared');
+  });
   });
 
   describe('directoryExists', () => {
@@ -129,13 +129,20 @@ describe('scaffolder.ts', () => {
       expect(existsSync(join(destDir, '.env.example'))).toBe(true);
       expect(existsSync(join(destDir, 'cisco-auth.config.ts'))).toBe(true);
 
-      // package.json and .gitignore are NOT generated — integration tool, not scaffolder
-      expect(existsSync(join(destDir, 'package.json'))).toBe(false);
-      expect(existsSync(join(destDir, '.gitignore'))).toBe(false);
+      // .gitignore IS now generated — scaffolder ensures .env.local is gitignored
+      expect(existsSync(join(destDir, '.gitignore'))).toBe(true);
+      const gitignoreContent = readFileSync(join(destDir, '.gitignore'), 'utf8');
+      expect(gitignoreContent).toContain('.env.local');
+      expect(gitignoreContent).toContain('.npmrc');
 
-      // Verify .env was generated with credentials
-      expect(existsSync(join(destDir, '.env'))).toBe(true);
-      const envContent = readFileSync(join(destDir, '.env'), 'utf8');
+      expect(existsSync(join(destDir, '.npmrc'))).toBe(true);
+      const npmrcContent = readFileSync(join(destDir, '.npmrc'), 'utf8');
+      expect(npmrcContent).toContain('@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/');
+      expect(npmrcContent).toContain('//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken={{CISCO_ARTIFACTORY_TOKEN}}');
+
+      // Verify .env.local was generated with credentials
+      expect(existsSync(join(destDir, '.env.local'))).toBe(true);
+      const envContent = readFileSync(join(destDir, '.env.local'), 'utf8');
       expect(envContent).toContain('CISCO_CLIENT_ID=test-client-id');
       expect(envContent).toContain('CISCO_CLIENT_SECRET=test-client-secret');
       expect(envContent).toContain('CISCO_DISCOVERY_URL=https://test-discovery.example.com');
@@ -198,8 +205,15 @@ describe('scaffolder.ts', () => {
 
       await scaffold(options, destDir);
 
-      // .env should NOT exist
-      expect(existsSync(join(destDir, '.env'))).toBe(false);
+      // .env.local should NOT exist (no credentials), but .gitignore should still have entry
+      expect(existsSync(join(destDir, '.env.local'))).toBe(false);
+
+      expect(existsSync(join(destDir, '.npmrc'))).toBe(true);
+      const npmrcContent = readFileSync(join(destDir, '.npmrc'), 'utf8');
+      expect(npmrcContent).toContain('@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/');
+
+      const gitignoreContent = readFileSync(join(destDir, '.gitignore'), 'utf8');
+      expect(gitignoreContent).toContain('.npmrc');
 
       // But .env.example should exist
       expect(existsSync(join(destDir, '.env.example'))).toBe(true);
@@ -401,46 +415,46 @@ describe('scaffolder.ts', () => {
 
       await scaffold(options, destDir);
 
-      // .env should still be generated
-      expect(existsSync(join(destDir, '.env'))).toBe(true);
-      const envContent = readFileSync(join(destDir, '.env'), 'utf8');
+      // .env.local should still be generated
+      expect(existsSync(join(destDir, '.env.local'))).toBe(true);
+      const envContent = readFileSync(join(destDir, '.env.local'), 'utf8');
       expect(envContent).toContain('CISCO_CLIENT_ID=partial-client-id');
       expect(envContent).toContain('CISCO_CLIENT_SECRET=your-client-secret'); // default value
     });
 
-    test('handles Non-Workforce provider correctly', async () => {
-      const config: AuthConfig = {
-        audience: 'non-workforce',
-        provider: 'non-workforce',
-        appType: 'api',
-        authFlow: 'client-credentials',
-        framework: 'ts-lib',
-        credentials: {
-          clientId: 'nw-client-id',
-          clientSecret: 'nw-client-secret',
-        },
-      };
+  test('handles Non-Workforce provider correctly', async () => {
+    const config: AuthConfig = {
+      audience: 'non-workforce',
+      provider: 'non-workforce',
+      appType: 'api',
+      authFlow: 'client-credentials',
+      framework: 'vanilla',
+      credentials: {
+        clientId: 'nw-client-id',
+        clientSecret: 'nw-client-secret',
+      },
+    };
 
-      const destDir = join(TEST_DIR, 'non-workforce-project');
-      const options: ScaffoldOptions = {
-        config,
-        projectInfo: { framework: 'ts-lib', srcDir: 'src', packageManager: 'bun' },
-        overwrite: false,
-      };
+    const destDir = join(TEST_DIR, 'non-workforce-project');
+    const options: ScaffoldOptions = {
+      config,
+      projectInfo: { framework: 'vanilla', srcDir: 'src', packageManager: 'bun' },
+      overwrite: false,
+    };
 
-      await scaffold(options, destDir);
+    await scaffold(options, destDir);
 
-      // Verify cisco-auth.config.ts has Non-Workforce labels
-      const configPath = join(destDir, 'cisco-auth.config.ts');
-      const configContent = readFileSync(configPath, 'utf8');
-      expect(configContent).toContain('Non-Workforce');
+    // Verify cisco-auth.config.ts has Non-Workforce labels
+    const configPath = join(destDir, 'cisco-auth.config.ts');
+    const configContent = readFileSync(configPath, 'utf8');
+    expect(configContent).toContain('Non-Workforce');
 
-      // Verify .env uses correct endpoints
-      const envContent = readFileSync(join(destDir, '.env'), 'utf8');
-      expect(envContent).toContain('CISCO_CLIENT_ID=nw-client-id');
-      expect(envContent).toContain('CISCO_CLIENT_SECRET=nw-client-secret');
-      expect(envContent).toContain('CISCO_DISCOVERY_URL=https://id.cisco.com');
-    });
+    // Verify .env.local uses correct endpoints
+    const envContent = readFileSync(join(destDir, '.env.local'), 'utf8');
+    expect(envContent).toContain('CISCO_CLIENT_ID=nw-client-id');
+    expect(envContent).toContain('CISCO_CLIENT_SECRET=nw-client-secret');
+    expect(envContent).toContain('CISCO_DISCOVERY_URL=https://id.cisco.com');
+  });
 
     test('creates destination directory if it does not exist', async () => {
       const config: AuthConfig = {
@@ -495,8 +509,8 @@ describe('scaffolder.ts', () => {
       const configContent = readFileSync(configPath, 'utf8');
       expect(configContent).toContain('Workforce Okta');
 
-      // Verify .env uses Okta endpoints
-      const envContent = readFileSync(join(destDir, '.env'), 'utf8');
+      // Verify .env.local uses Okta endpoints
+      const envContent = readFileSync(join(destDir, '.env.local'), 'utf8');
       expect(envContent).toContain('CISCO_CLIENT_ID=okta-client-id');
       expect(envContent).toContain('CISCO_DISCOVERY_URL=https://okta-custom-discovery.example.com');
     });
@@ -530,7 +544,7 @@ describe('scaffolder.ts', () => {
       expect(existsSync(authFlowPath)).toBe(true);
     });
 
-    test('.env file has correct format', async () => {
+    test('.env.local file has correct format', async () => {
       const config: AuthConfig = {
         audience: 'workforce',
         provider: 'duo',
@@ -553,9 +567,9 @@ describe('scaffolder.ts', () => {
 
       await scaffold(options, destDir);
 
-      const envContent = readFileSync(join(destDir, '.env'), 'utf8');
+      const envContent = readFileSync(join(destDir, '.env.local'), 'utf8');
 
-      // Verify .env format: KEY=VALUE\n
+      // Verify .env.local format: KEY=VALUE\n
       const lines = envContent.trim().split('\n');
       expect(lines.length).toBeGreaterThanOrEqual(5); // At least 5 env vars
 
@@ -593,6 +607,56 @@ describe('scaffolder.ts', () => {
       // authjs: integration files land at destDir/auth.ts when srcDir=''
       expect(existsSync(join(destDir, 'auth.ts'))).toBe(true);
       expect(existsSync(join(destDir, 'routes', 'auth', '[...all]', '+server.ts'))).toBe(true);
+    });
+
+    test('appends cisco registry block to existing .npmrc', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        authFlow: 'auth-code-server',
+        framework: 'sveltekit',
+      };
+
+      const destDir = join(TEST_DIR, 'existing-npmrc-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(join(destDir, '.npmrc'), 'registry=https://registry.npmjs.org/\n', 'utf8');
+
+      const options: ScaffoldOptions = {
+        config,
+        projectInfo: { framework: 'sveltekit', srcDir: 'src', packageManager: 'bun' },
+        overwrite: false,
+      };
+
+      await scaffold(options, destDir);
+
+      const npmrcContent = readFileSync(join(destDir, '.npmrc'), 'utf8');
+      expect(npmrcContent).toContain('registry=https://registry.npmjs.org/');
+      expect(npmrcContent).toContain('@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/');
+    });
+
+    test('does not duplicate cisco registry block in .npmrc', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        authFlow: 'auth-code-server',
+        framework: 'sveltekit',
+      };
+
+      const destDir = join(TEST_DIR, 'idempotent-npmrc-project');
+      const options: ScaffoldOptions = {
+        config,
+        projectInfo: { framework: 'sveltekit', srcDir: 'src', packageManager: 'bun' },
+        overwrite: false,
+      };
+
+      await scaffold(options, destDir);
+      await scaffold(options, destDir);
+
+      const npmrcContent = readFileSync(join(destDir, '.npmrc'), 'utf8');
+      const registryMatches = npmrcContent.match(/@cisco:registry=/g);
+      expect(registryMatches?.length).toBe(1);
     });
   });
 });

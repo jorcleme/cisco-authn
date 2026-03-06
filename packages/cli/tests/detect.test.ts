@@ -26,87 +26,148 @@ describe('detect.ts', () => {
   });
 
   describe('detectFramework', () => {
-    describe('config file detection', () => {
+    describe('config file detection (certain confidence)', () => {
       test('detects sveltekit via svelte.config.js', () => {
         makeFile('svelte.config.js', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('sveltekit');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('sveltekit');
+        expect(result?.confidence).toBe('certain');
       });
 
       test('detects sveltekit via svelte.config.ts', () => {
         makeFile('svelte.config.ts', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('sveltekit');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('sveltekit');
+        expect(result?.confidence).toBe('certain');
       });
 
       test('detects sveltekit via svelte.config.mjs', () => {
         makeFile('svelte.config.mjs', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('sveltekit');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('sveltekit');
+        expect(result?.confidence).toBe('certain');
       });
 
       test('detects nextjs via next.config.js', () => {
         makeFile('next.config.js', 'module.exports = {}');
-        expect(detectFramework(TEST_DIR)).toBe('nextjs');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('nextjs');
+        expect(result?.confidence).toBe('certain');
       });
 
       test('detects nextjs via next.config.ts', () => {
         makeFile('next.config.ts', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('nextjs');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('nextjs');
+        expect(result?.confidence).toBe('certain');
       });
 
       test('detects nextjs via next.config.mjs', () => {
         makeFile('next.config.mjs', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('nextjs');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('nextjs');
+        expect(result?.confidence).toBe('certain');
       });
 
-      test('detects nuxt via nuxt.config.ts', () => {
-        makeFile('nuxt.config.ts', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('nuxt');
+      test('detects react-router via react-router.config.ts', () => {
+        makeFile('react-router.config.ts', 'export default {}');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('react-router');
+        expect(result?.confidence).toBe('certain');
       });
 
-      test('detects nuxt via nuxt.config.js', () => {
-        makeFile('nuxt.config.js', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('nuxt');
+      test('detects react-router via react-router.config.js', () => {
+        makeFile('react-router.config.js', 'module.exports = {}');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('react-router');
+        expect(result?.confidence).toBe('certain');
       });
 
-      test('detects nuxt via nuxt.config.mjs', () => {
-        makeFile('nuxt.config.mjs', 'export default {}');
-        expect(detectFramework(TEST_DIR)).toBe('nuxt');
+      test('detects tanstack via app.config.ts', () => {
+        makeFile('app.config.ts', 'export default {}');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('tanstack');
+        expect(result?.confidence).toBe('certain');
       });
 
-      test('detects python via pyproject.toml with fastapi', () => {
-        makeFile('pyproject.toml', '[tool.poetry.dependencies]\nfastapi = "^0.100"');
-        expect(detectFramework(TEST_DIR)).toBe('python');
-      });
-
-      test('detects python via pyproject.toml with flask', () => {
-        makeFile('pyproject.toml', '[tool.poetry.dependencies]\nflask = "^3.0"');
-        expect(detectFramework(TEST_DIR)).toBe('python');
-      });
-
-      test('returns null for pyproject.toml without fastapi or flask', () => {
-        makeFile('pyproject.toml', '[tool.poetry.dependencies]\nrequests = "^2.0"');
-        expect(detectFramework(TEST_DIR)).toBeNull();
+      test('detects tanstack via app.config.js', () => {
+        makeFile('app.config.js', 'module.exports = {}');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('tanstack');
+        expect(result?.confidence).toBe('certain');
       });
     });
 
-    describe('package.json dep fallback', () => {
+    describe('package.json dep fallback (likely confidence)', () => {
       test('detects sveltekit via @sveltejs/kit dep', () => {
         makeFile('package.json', JSON.stringify({ dependencies: { '@sveltejs/kit': '^2.0.0' } }));
-        expect(detectFramework(TEST_DIR)).toBe('sveltekit');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('sveltekit');
+        expect(result?.confidence).toBe('likely');
       });
 
       test('detects nextjs via next dep', () => {
         makeFile('package.json', JSON.stringify({ dependencies: { next: '^14.0.0' } }));
-        expect(detectFramework(TEST_DIR)).toBe('nextjs');
-      });
-
-      test('detects nuxt via nuxt dep', () => {
-        makeFile('package.json', JSON.stringify({ devDependencies: { nuxt: '^3.0.0' } }));
-        expect(detectFramework(TEST_DIR)).toBe('nuxt');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('nextjs');
+        expect(result?.confidence).toBe('likely');
       });
 
       test('detects sveltekit via devDependencies', () => {
         makeFile('package.json', JSON.stringify({ devDependencies: { '@sveltejs/kit': '^2.0.0' } }));
-        expect(detectFramework(TEST_DIR)).toBe('sveltekit');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('sveltekit');
+        expect(result?.confidence).toBe('likely');
+      });
+
+      test('detects tanstack via @tanstack/react-router dep', () => {
+        makeFile('package.json', JSON.stringify({ dependencies: { '@tanstack/react-router': '^1.0.0', react: '^18.0.0' } }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('tanstack');
+        expect(result?.confidence).toBe('likely');
+      });
+
+      test('detects tanstack via @tanstack/start dep', () => {
+        makeFile('package.json', JSON.stringify({ dependencies: { '@tanstack/start': '^1.0.0', react: '^18.0.0' } }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('tanstack');
+        expect(result?.confidence).toBe('likely');
+      });
+
+      test('detects react-router via react-router dep', () => {
+        makeFile('package.json', JSON.stringify({ dependencies: { 'react-router': '^7.0.0', react: '^18.0.0' } }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('react-router');
+        expect(result?.confidence).toBe('likely');
+      });
+
+      test('detects react-router via react-router-dom dep', () => {
+        makeFile('package.json', JSON.stringify({ dependencies: { 'react-router-dom': '^6.0.0', react: '^18.0.0' } }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('react-router');
+        expect(result?.confidence).toBe('likely');
+      });
+
+      test('detects react-spa when only react is present (no framework)', () => {
+        makeFile('package.json', JSON.stringify({ dependencies: { react: '^18.0.0', 'react-dom': '^18.0.0' } }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('react-spa');
+        expect(result?.confidence).toBe('likely');
+      });
+
+      test('detects vanilla via typescript dep', () => {
+        makeFile('package.json', JSON.stringify({ devDependencies: { typescript: '^5.0.0' } }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('vanilla');
+        expect(result?.confidence).toBe('likely');
+      });
+
+      test('detects vanilla via tsconfig.json presence', () => {
+        makeFile('package.json', JSON.stringify({ dependencies: { lodash: '^4.0.0' } }));
+        makeFile('tsconfig.json', '{"compilerOptions": {}}');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('vanilla');
+        expect(result?.confidence).toBe('likely');
       });
 
       test('returns null when package.json has no recognized deps', () => {
@@ -115,11 +176,36 @@ describe('detect.ts', () => {
       });
     });
 
+    describe('ambiguous detection', () => {
+      test('returns ambiguous when both @tanstack/react-router and react-router are present', () => {
+        makeFile('package.json', JSON.stringify({
+          dependencies: {
+            '@tanstack/react-router': '^1.0.0',
+            'react-router': '^7.0.0',
+            react: '^18.0.0',
+          },
+        }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.confidence).toBe('ambiguous');
+        expect(result?.signal).toContain('ambiguous');
+      });
+    });
+
     describe('config file takes priority over package.json', () => {
       test('svelte.config.js wins over next dep in package.json', () => {
         makeFile('svelte.config.js', 'export default {}');
         makeFile('package.json', JSON.stringify({ dependencies: { next: '^14.0.0' } }));
-        expect(detectFramework(TEST_DIR)).toBe('sveltekit');
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('sveltekit');
+        expect(result?.confidence).toBe('certain');
+      });
+
+      test('react-router.config.ts wins over tanstack dep in package.json', () => {
+        makeFile('react-router.config.ts', 'export default {}');
+        makeFile('package.json', JSON.stringify({ dependencies: { '@tanstack/react-router': '^1.0.0' } }));
+        const result = detectFramework(TEST_DIR);
+        expect(result?.framework).toBe('react-router');
+        expect(result?.confidence).toBe('certain');
       });
     });
 
@@ -164,24 +250,45 @@ describe('detect.ts', () => {
       });
     });
 
-    describe('other frameworks (nuxt, python, ts-lib)', () => {
-      test('returns "src" when src/ directory exists (nuxt)', () => {
-        makeDir('src');
-        expect(detectSrcDir(TEST_DIR, 'nuxt')).toBe('src');
+    describe('react-router', () => {
+      test('returns "app" when app/ directory exists', () => {
+        makeDir('app');
+        expect(detectSrcDir(TEST_DIR, 'react-router')).toBe('app');
       });
 
-      test('returns "" when src/ does not exist (nuxt)', () => {
-        expect(detectSrcDir(TEST_DIR, 'nuxt')).toBe('');
+      test('returns "src" when app/ does not exist', () => {
+        expect(detectSrcDir(TEST_DIR, 'react-router')).toBe('src');
+      });
+    });
+
+    describe('tanstack', () => {
+      test('returns "app" when app/ directory exists', () => {
+        makeDir('app');
+        expect(detectSrcDir(TEST_DIR, 'tanstack')).toBe('app');
       });
 
-      test('returns "src" when src/ directory exists (python)', () => {
+      test('returns "src" when app/ does not exist', () => {
+        expect(detectSrcDir(TEST_DIR, 'tanstack')).toBe('src');
+      });
+    });
+
+    describe('react-spa and vanilla (default src/ logic)', () => {
+      test('returns "src" when src/ directory exists (react-spa)', () => {
         makeDir('src');
-        expect(detectSrcDir(TEST_DIR, 'python')).toBe('src');
+        expect(detectSrcDir(TEST_DIR, 'react-spa')).toBe('src');
       });
 
-      test('returns "src" when src/ directory exists (ts-lib)', () => {
+      test('returns "" when src/ does not exist (react-spa)', () => {
+        expect(detectSrcDir(TEST_DIR, 'react-spa')).toBe('');
+      });
+
+      test('returns "src" when src/ directory exists (vanilla)', () => {
         makeDir('src');
-        expect(detectSrcDir(TEST_DIR, 'ts-lib')).toBe('src');
+        expect(detectSrcDir(TEST_DIR, 'vanilla')).toBe('src');
+      });
+
+      test('returns "" when src/ does not exist (vanilla)', () => {
+        expect(detectSrcDir(TEST_DIR, 'vanilla')).toBe('');
       });
     });
   });
