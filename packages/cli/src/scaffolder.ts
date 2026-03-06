@@ -1,11 +1,47 @@
-import { cpSync, mkdirSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { processTemplateFile, buildTemplateVars } from './substitution.js';
 import type { AuthConfig, ScaffoldOptions } from './types.js';
 import { deriveIntegrationKey } from './types.js';
+import { writeEnvLocal, ensureGitignore } from './lib/credential-store.js';
 
 const TEMPLATES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'templates');
+
+const ARTIFACTORY_REGISTRY = 'https://repo-art.cisco.com/artifactory/api/npm/npm-remote/';
+const NPMRC_BLOCK_LINES = [
+  `@cisco:registry=${ARTIFACTORY_REGISTRY}`,
+  `//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken={{CISCO_ARTIFACTORY_TOKEN}}`,
+  `//repo-art.cisco.com/artifactory/api/npm/npm-remote/:email={{CISCO_ARTIFACTORY_EMAIL}}`,
+  '//repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true',
+];
+
+function ensureNpmrc(dir: string): void {
+  const npmrcPath = join(dir, '.npmrc');
+  const block = NPMRC_BLOCK_LINES.join('\n') + '\n';
+
+  if (!existsSync(npmrcPath)) {
+    writeFileSync(npmrcPath, block, 'utf8');
+    return;
+  }
+
+  const existing = readFileSafe(npmrcPath);
+  const existingLines = existing.split('\n').map((line) => line.trim()).filter(Boolean);
+  const missingLines = NPMRC_BLOCK_LINES.filter((line) => !existingLines.includes(line));
+  if (missingLines.length === 0) return;
+
+  const needsNewline = existing.length > 0 && !existing.endsWith('\n');
+  const combined = `${existing}${needsNewline ? '\n' : ''}${missingLines.join('\n')}\n`;
+  writeFileSync(npmrcPath, combined, 'utf8');
+}
+
+function readFileSafe(path: string): string {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return '';
+  }
+}
 
 export function resolveTemplatePaths(config: AuthConfig): {
   sharedDir: string;
@@ -41,7 +77,7 @@ function copyTemplateDir(
   destDir: string,
   vars: ReturnType<typeof buildTemplateVars>,
   overwrite: boolean,
-  substitutedExtensions = ['.ts', '.js', '.svelte', '.md', '.env', '.json', '.yaml', '.toml'],
+  substitutedExtensions = ['.ts', '.tsx', '.js', '.jsx', '.svelte', '.md', '.env', '.json', '.yaml', '.toml'],
 ): void {
   const walk = (src: string, dest: string) => {
     for (const entry of readdirSync(src, { withFileTypes: true })) {
@@ -61,20 +97,20 @@ function copyTemplateDir(
   walk(srcDir, destDir);
 }
 
-function generateDotEnv(
+function generateEnvLocal(
   config: AuthConfig,
   destDir: string,
   vars: ReturnType<typeof buildTemplateVars>,
 ): void {
   if (!config.credentials) return;
-  const content = [
-      `CISCO_CLIENT_ID=${vars.CISCO_CLIENT_ID}`,
-      `CISCO_CLIENT_SECRET=${vars.CISCO_CLIENT_SECRET}`,
-      `CISCO_DISCOVERY_URL=${vars.CISCO_DISCOVERY_URL}`,
-      `CISCO_CALLBACK_PATH=${vars.CISCO_CALLBACK_PATH}`,
-      `CISCO_LOGOUT_PATH=${vars.CISCO_LOGOUT_PATH}`,
-    ].join('\n') + '\n';
-  writeFileSync(join(destDir, '.env'), content, 'utf8');
+  const envVars: Record<string, string> = {
+    CISCO_CLIENT_ID: vars.CISCO_CLIENT_ID,
+    CISCO_CLIENT_SECRET: vars.CISCO_CLIENT_SECRET,
+    CISCO_DISCOVERY_URL: vars.CISCO_DISCOVERY_URL,
+    CISCO_CALLBACK_PATH: vars.CISCO_CALLBACK_PATH,
+    CISCO_LOGOUT_PATH: vars.CISCO_LOGOUT_PATH,
+  };
+  writeEnvLocal(destDir, envVars);
 }
 
 export async function scaffold(options: ScaffoldOptions, destDir = process.cwd()): Promise<void> {
@@ -108,7 +144,9 @@ export async function scaffold(options: ScaffoldOptions, destDir = process.cwd()
     copyTemplateDir(paths.integrationSharedDir, authFlowsDestDir, vars, overwrite);
   }
 
-  generateDotEnv(config, absDestDir, vars);
+  generateEnvLocal(config, absDestDir, vars);
+  ensureNpmrc(absDestDir);
+  ensureGitignore(absDestDir, ['.env.local', '.npmrc']);
 }
 
 export function directoryExists(dirPath: string): boolean {

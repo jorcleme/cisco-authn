@@ -1,6 +1,8 @@
 import * as p from '@clack/prompts';
 import { detectFramework, detectSrcDir, detectPackageManager } from './detect.js';
+import { detectFrameworkWithAI } from './detect-agent.js';
 import { deriveAuthFlow } from './types.js';
+import { getFrameworkConfig, getFrameworkSelectOptions } from './lib/framework-config.js';
 import type { AuthConfig, DuoEnvironment, Framework, GrantType, ProjectInfo, RedirectUris, SamlConfig, SamlNameIdFormat, SamlAppUsername } from './types.js';
 
 export async function collectAuthConfig(
@@ -9,27 +11,66 @@ export async function collectAuthConfig(
   const detected = detectFramework(cwd);
   let framework: Framework;
 
-  if (detected) {
-    p.log.info(`Detected framework: ${detected}`);
+  if (detected?.confidence === 'certain') {
+    // High-confidence code detection — just confirm with user
+    p.log.info(`Detected framework: ${detected.framework}`);
     const confirmed = await p.confirm({
-      message: `Add Cisco auth to this ${detected} project?`,
+      message: `Add Cisco auth to this ${detected.framework} project?`,
       initialValue: true,
     });
     if (!confirmed || p.isCancel(confirmed)) {
       p.cancel('Setup cancelled.');
       process.exit(0);
     }
-    framework = detected;
+    framework = detected.framework;
+
+  } else if (detected?.confidence === 'likely' || detected?.confidence === 'ambiguous') {
+    // Low-confidence detection — try AI to resolve, then ask user
+    let aiResult = null;
+    if (process.env.ANTHROPIC_API_KEY) {
+      const spinner = p.spinner();
+      spinner.start('Analyzing project structure...');
+      aiResult = await detectFrameworkWithAI(cwd);
+      spinner.stop(aiResult ? `AI identified: ${aiResult.framework}` : 'Analysis complete');
+    }
+
+    const suggestion = aiResult?.framework ?? detected.framework;
+    const hint = aiResult
+      ? `AI: ${aiResult.reasoning}`
+      : `Signal: ${detected.signal}`;
+
+    p.log.info(`Framework suggestion: ${suggestion}`);
+    if (hint) p.log.message(hint);
+
+    const confirmed = await p.confirm({
+      message: `Use ${suggestion} as the framework?`,
+      initialValue: true,
+    });
+    if (p.isCancel(confirmed)) {
+      p.cancel('Setup cancelled.');
+      process.exit(0);
+    }
+
+    if (confirmed) {
+      framework = suggestion;
+    } else {
+      // User rejected suggestion — fall through to manual selection
+      const selected = await p.select({
+        message: 'Which framework is this project using?',
+        options: getFrameworkSelectOptions(),
+      });
+      if (p.isCancel(selected)) {
+        p.cancel('Setup cancelled.');
+        process.exit(0);
+      }
+      framework = selected as Framework;
+    }
+
   } else {
+    // Nothing detected — manual selection
     const selected = await p.select({
       message: 'Which framework is this project using?',
-      options: [
-        { value: 'sveltekit', label: 'SvelteKit' },
-        { value: 'nextjs', label: 'Next.js' },
-        { value: 'nuxt', label: 'Nuxt' },
-        { value: 'python', label: 'Python (FastAPI/Flask)' },
-        { value: 'ts-lib', label: 'Standalone TypeScript Library' },
-      ],
+      options: getFrameworkSelectOptions(),
     });
     if (p.isCancel(selected)) {
       p.cancel('Setup cancelled.');
@@ -335,7 +376,7 @@ export async function collectAuthConfig(
 
       provideCredentials: () =>
         p.confirm({
-          message: 'Do you want to provide credentials now? (written to .env only)',
+          message: 'Do you want to provide credentials now? (written to .env.local only)',
           initialValue: false,
         }),
 
@@ -350,7 +391,7 @@ export async function collectAuthConfig(
 
       clientSecret: ({ results }) => {
         if (!results.provideCredentials) return Promise.resolve(undefined);
-        return p.text({ message: 'CLIENT_SECRET:', placeholder: 'your-client-secret' });
+        return p.password({ message: 'CLIENT_SECRET (masked):' });
       },
     },
     {
