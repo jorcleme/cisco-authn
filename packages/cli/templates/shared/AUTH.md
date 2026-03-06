@@ -32,6 +32,19 @@ CISCO_DISCOVERY_URL={{CISCO_DISCOVERY_URL}}
 
 > **Security**: Never commit `.env` to version control. It is gitignored by default.
 
+## Step 2.5: Configure Cisco Artifactory for `@cisco` Packages
+
+The generated project includes a scoped `.npmrc` for Cisco packages:
+
+```ini
+@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/
+//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken=<CISCO_ARTIFACTORY_TOKEN>
+//repo-art.cisco.com/artifactory/api/npm/npm-remote/:email=<CISCO_ARTIFACTORY_EMAIL>
+//repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true
+```
+
+Update the placeholders with your Artifactory token and email before installing dependencies that include `@cisco/*` packages.
+
 ## Step 3: How Auth Works in This App
 
 1. User visits any protected route → redirected to `/auth/login`
