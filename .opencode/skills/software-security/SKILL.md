@@ -1,9 +1,13 @@
 ---
 name: software-security
 description: A software security skill that integrates with Project CodeGuard to help AI coding agents write secure code and prevent common vulnerabilities. Use this skill when writing, reviewing, or modifying code to ensure secure-by-default practices are followed.
-codeguard-version: "1.3.0"
-framework: "Project CodeGuard"
-purpose: "Embed secure-by-default practices into AI coding workflows"
+compatibility: opencode
+metadata: 
+    codeguard-version: "1.3.0"
+    framework: "Project CodeGuard"
+    purpose: "Embed secure-by-default practices into AI coding workflows"
+    audience: maintainers, developers, security professionals
+    workflow: github
 ---
 
 # Software Security Skill (Project CodeGuard)

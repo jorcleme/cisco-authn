@@ -1,0 +1,26 @@
+{
+  "name": "@cisco-authkit/tanstack-start-template",
+  "version": "1.0.0",
+  "description": "Auth.js integration template for TanStack Start with Cisco Identity OIDC",
+  "type": "module",
+  "scripts": {
+    "dev": "start dev",
+    "build": "start build",
+    "start": "start preview",
+    "type-check": "tsc"
+  },
+  "dependencies": {
+    "@auth/core": "^0.34.3",
+    "@tanstack/react-router": "^1.0.0",
+    "@tanstack/start": "^1.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "vite": "^5.0.0"
+  }
+}
