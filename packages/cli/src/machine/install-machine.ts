@@ -39,6 +39,8 @@ export const installMachine = setup({
     canRetry,
     hasCredentials,
     isRetryable,
+    hasPrefilledConfig: ({ context }) =>
+      context.prefilledConfig !== null && context.prefilledProjectInfo !== null,
   },
 
   actors: {
@@ -67,6 +69,8 @@ export const installMachine = setup({
     framework: null,
     config: null,
     projectInfo: null,
+    prefilledConfig: input.prefilledConfig ?? null,
+    prefilledProjectInfo: input.prefilledProjectInfo ?? null,
     error: null,
     retryCount: 0,
     detectionMethod: null,
@@ -121,15 +125,29 @@ export const installMachine = setup({
       invoke: {
         src: 'detectFramework',
         input: ({ context }) => ({ cwd: context.cwd }),
-        onDone: {
-          actions: assign({
-            framework: ({ event }) => event.output.framework,
-            detectionMethod: ({ event }) => event.output.method,
-            detectionConfidence: ({ event }) => event.output.confidence,
-            error: () => null,
-          }),
-          target: 'prompting',
-        },
+        onDone: [
+          {
+            target: 'scaffolding',
+            guard: 'hasPrefilledConfig',
+            actions: assign({
+              framework: ({ event }) => event.output.framework,
+              detectionMethod: ({ event }) => event.output.method,
+              detectionConfidence: ({ event }) => event.output.confidence,
+              config: ({ context }) => context.prefilledConfig!,
+              projectInfo: ({ context }) => context.prefilledProjectInfo!,
+              error: () => null,
+            }),
+          },
+          {
+            actions: assign({
+              framework: ({ event }) => event.output.framework,
+              detectionMethod: ({ event }) => event.output.method,
+              detectionConfidence: ({ event }) => event.output.confidence,
+              error: () => null,
+            }),
+            target: 'prompting',
+          },
+        ],
         onError: [
           {
             target: 'awaitingRetry',
@@ -290,6 +308,10 @@ export const installMachine = setup({
             actions: assign({ retryFailedState: () => null }),
           },
         ],
+        RETRY_WITH_REPROMPT: {
+          target: 'prompting',
+          actions: assign({ retryFailedState: () => null }),
+        },
         CANCEL: { target: 'cancelled' },
       },
     },

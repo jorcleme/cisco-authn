@@ -6,40 +6,118 @@ import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import { resolveOutputMode } from './utils/output.js';
 import { runInstallCommand } from './commands/install.js';
+import type { AppType, Audience, DuoEnvironment, Framework, Provider } from './types.js';
 import { runEnvAddCommand } from './commands/env/add.js';
 import { runEnvSwitchCommand } from './commands/env/switch.js';
 import { runEnvListCommand } from './commands/env/list.js';
 import { runEnvRemoveCommand } from './commands/env/remove.js';
+
+const installBuilder = (commandYargs: any) =>
+  commandYargs
+    .option('framework', {
+      type: 'string',
+      choices: ['nextjs', 'sveltekit', 'react-router', 'tanstack', 'react-spa', 'vanilla'],
+      describe: 'Target framework (skips detection prompt)',
+    })
+    .option('client-id', { type: 'string', describe: 'OIDC Client ID' })
+    .option('client-secret', { type: 'string', describe: 'OIDC Client Secret' })
+    .option('discovery-url', { type: 'string', describe: 'OIDC Discovery URL' })
+    .option('audience', {
+      type: 'string',
+      choices: ['workforce', 'non-workforce'],
+      describe: 'User audience',
+    })
+    .option('provider', {
+      type: 'string',
+      choices: ['duo', 'okta', 'non-workforce'],
+      describe: 'Identity provider',
+    })
+    .option('app-type', {
+      type: 'string',
+      choices: ['web-app', 'spa', 'api', 'native'],
+      describe: 'Application type',
+    })
+    .option('duo-env', {
+      type: 'string',
+      choices: ['non-prod', 'prod'],
+      describe: 'Duo environment',
+    })
+    .option('yes', {
+      alias: 'y',
+      type: 'boolean',
+      default: false,
+      describe: 'Auto-confirm all prompts',
+    });
+
+interface InstallArgv {
+  json?: boolean;
+  framework?: Framework;
+  clientId?: string;
+  clientSecret?: string;
+  discoveryUrl?: string;
+  audience?: Audience;
+  provider?: Provider;
+  appType?: AppType;
+  duoEnv?: DuoEnvironment;
+  yes?: boolean;
+}
+
 const pkgPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
 const { version } = JSON.parse(readFileSync(pkgPath, 'utf8')) as { version: string };
 
 async function main() {
   await yargs(hideBin(process.argv))
-    .scriptName('create-cisco-authkit')
+    .scriptName('create-cisco-authn')
     .usage('$0 <command> [options]')
     .option('json', {
       type: 'boolean',
       default: false,
-      describe: 'Emit machine-readable JSON output',
+      describe: 'Emit machine-readable NDJSON output (auto-detected when stdout is piped)',
       global: true,
     })
     .version(version)
     .command(
       '$0',
       'Install Cisco auth into current project',
-      () => {},
+      installBuilder,
       async (argv) => {
+        const parsed = argv as InstallArgv;
         resolveOutputMode(Boolean(argv.json));
-        await runInstallCommand({ json: Boolean(argv.json), intro: true });
+        await runInstallCommand({
+          json: Boolean(parsed.json),
+          intro: true,
+          framework: parsed.framework,
+          clientId: parsed.clientId,
+          clientSecret: parsed.clientSecret,
+          discoveryUrl: parsed.discoveryUrl,
+          audience: parsed.audience,
+          provider: parsed.provider,
+          appType: parsed.appType,
+          duoEnvironment: parsed.duoEnv,
+          yes: Boolean(parsed.yes),
+        });
       },
     )
     .command(
       'install',
       'Install Cisco auth into current project',
-      () => {},
+      installBuilder,
       async (argv) => {
+        const parsed = argv as InstallArgv;
         resolveOutputMode(Boolean(argv.json));
-        await runInstallCommand({ json: Boolean(argv.json), intro: true });
+        await runInstallCommand({
+          json: Boolean(parsed.json),
+          intro: true,
+          framework: parsed.framework,
+          clientId: parsed.clientId,
+          clientSecret: parsed.clientSecret,
+          discoveryUrl: parsed.discoveryUrl,
+          audience: parsed.audience,
+          provider: parsed.provider,
+          appType: parsed.appType,
+          duoEnvironment: parsed.duoEnv,
+          yes: Boolean(parsed.yes),
+        });
       },
     )
     .command(

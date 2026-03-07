@@ -5,6 +5,8 @@ export interface InstallContext {
   framework: Framework | null;
   config: AuthConfig | null;
   projectInfo: ProjectInfo | null;
+  prefilledConfig: AuthConfig | null;
+  prefilledProjectInfo: ProjectInfo | null;
   error: Error | null;
   retryCount: number;
   detectionMethod: 'config-file' | 'package-json' | 'ai-agent' | 'manual' | null;
@@ -23,11 +25,14 @@ export type InstallEvent =
   | { type: 'VALIDATE_DONE'; warnings: string[] }
   | { type: 'VALIDATE_FAIL'; error: Error; retryable: boolean }
   | { type: 'RETRY' }
+  | { type: 'RETRY_WITH_REPROMPT' }
   | { type: 'ENV_LOADED'; envName: string };
 
 export interface MachineInput {
   cwd: string;
   jsonMode?: boolean;
+  prefilledConfig?: AuthConfig;
+  prefilledProjectInfo?: ProjectInfo;
 }
 
 export interface DetectOutput {

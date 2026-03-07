@@ -1,10 +1,20 @@
 import * as p from '@clack/prompts';
 import { collectAuthConfig } from '../prompts.js';
 import { scaffold } from '../scaffolder.js';
-import { detectFramework } from '../detect.js';
+import { detectFramework, detectPackageManager, detectSrcDir } from '../detect.js';
 import { getFrameworkConfig } from '../lib/framework-config.js';
 import { envStore } from '../lib/env-store.js';
-import type { AuthCredentials, AuthConfig, ProjectInfo } from '../types.js';
+import type {
+  AppType,
+  Audience,
+  AuthCredentials,
+  AuthConfig,
+  DuoEnvironment,
+  Framework,
+  ProjectInfo,
+  Provider,
+} from '../types.js';
+import { deriveAuthFlow } from '../types.js';
 import { NDJSONEmitter, createEvent } from '../streaming/ndjson-emitter.js';
 import { installMachine } from '../machine/install-machine.js';
 import type { DetectOutput, ScaffoldOutput, ValidateOutput } from '../machine/install-machine.types.js';
@@ -33,6 +43,51 @@ export interface InstallCommandOptions {
   cwd?: string;
   json?: boolean;
   intro?: boolean;
+  framework?: Framework;
+  clientId?: string;
+  clientSecret?: string;
+  discoveryUrl?: string;
+  audience?: Audience;
+  provider?: Provider;
+  appType?: AppType;
+  duoEnvironment?: DuoEnvironment;
+  yes?: boolean;
+}
+
+export function canSkipPrompts(opts: InstallCommandOptions): boolean {
+  return !!(opts.framework && opts.audience && opts.provider && opts.appType);
+}
+
+export function buildConfigFromFlags(
+  opts: InstallCommandOptions,
+  cwd: string,
+): { config: AuthConfig; projectInfo: ProjectInfo } {
+  const framework = opts.framework!;
+  const srcDir = detectSrcDir(cwd, framework);
+  const packageManager = detectPackageManager(cwd);
+
+  const partialConfig: Omit<AuthConfig, 'authFlow'> = {
+    audience: opts.audience! as Audience,
+    provider: opts.provider! as Provider,
+    appType: opts.appType! as AppType,
+    framework,
+    duoEnvironment: opts.duoEnvironment as DuoEnvironment | undefined,
+    credentials:
+      opts.clientId || opts.clientSecret
+        ? {
+            clientId: opts.clientId,
+            clientSecret: opts.clientSecret,
+            discoveryUrl: opts.discoveryUrl,
+          }
+        : undefined,
+  };
+
+  const config: AuthConfig = {
+    ...partialConfig,
+    authFlow: deriveAuthFlow(partialConfig),
+  };
+
+  return { config, projectInfo: { framework, srcDir, packageManager } };
 }
 
 export async function runInstallCommand(options: InstallCommandOptions = {}): Promise<void> {
@@ -48,7 +103,28 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
   emitter.emit(createEvent('cli:start', 'info', { cwd }));
 
   if (options.intro !== false) {
-    p.intro('create-cisco-authkit');
+    p.intro('create-cisco-authn');
+  }
+
+  let prefilledConfig: AuthConfig | undefined;
+  let prefilledProjectInfo: ProjectInfo | undefined;
+  if (canSkipPrompts(options)) {
+    emitter.emit(
+      createEvent('install:non-interactive', 'info', {
+        framework: options.framework,
+        audience: options.audience,
+        provider: options.provider,
+        appType: options.appType,
+        duoEnvironment: options.duoEnvironment,
+        hasClientId: Boolean(options.clientId),
+        hasClientSecret: Boolean(options.clientSecret),
+        hasDiscoveryUrl: Boolean(options.discoveryUrl),
+        yes: Boolean(options.yes),
+      }),
+    );
+    const prefilled = buildConfigFromFlags(options, cwd);
+    prefilledConfig = prefilled.config;
+    prefilledProjectInfo = prefilled.projectInfo;
   }
 
   const runtimeMachine = installMachine.provide({
@@ -94,6 +170,8 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
     input: {
       cwd,
       jsonMode: options.json,
+      prefilledConfig,
+      prefilledProjectInfo,
     },
   });
 
@@ -191,13 +269,20 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
         const errorMessage = snapshot.context.error?.message ?? 'An error occurred';
         emitter.emit(createEvent('retry:prompt-shown', 'warn', { failedState, retryCount: snapshot.context.retryCount }));
         (async () => {
-          const shouldRetry = await p.confirm({
-            message: `${errorMessage}\n  Retry ${failedState}? (attempt ${snapshot.context.retryCount} of 3)`,
-            initialValue: true,
+          const choice = await p.select({
+            message: `${errorMessage}\n  What would you like to do? (attempt ${snapshot.context.retryCount} of 3)`,
+            options: [
+              { value: 'retry', label: 'Retry with same config' },
+              { value: 'reprompt', label: 'Re-enter configuration and retry' },
+              { value: 'cancel', label: 'Cancel' },
+            ],
           });
-          if (p.isCancel(shouldRetry) || shouldRetry === false) {
+          if (p.isCancel(choice) || choice === 'cancel') {
             emitter.emit(createEvent('retry:cancelled', 'info', { failedState }));
             actor.send({ type: 'CANCEL' });
+          } else if (choice === 'reprompt') {
+            emitter.emit(createEvent('retry:reprompting', 'info', { failedState }));
+            actor.send({ type: 'RETRY_WITH_REPROMPT' });
           } else {
             emitter.emit(createEvent('retry:confirmed', 'info', { failedState }));
             actor.send({ type: 'RETRY' });

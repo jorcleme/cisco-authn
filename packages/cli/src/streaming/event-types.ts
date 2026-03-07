@@ -15,6 +15,7 @@ export const EventTypeSchema = z.enum([
   'validation:complete',
   'retry:prompt-shown',
   'retry:confirmed',
+  'retry:reprompting',
   'retry:cancelled',
   'done',
   'error',
@@ -22,6 +23,8 @@ export const EventTypeSchema = z.enum([
   'env:switched',
   'env:list',
   'env:removed',
+  'install:non-interactive',
+  'install:flags-validated',
 ]);
 
 export const EventLevelSchema = z.enum(['info', 'warn', 'error', 'success']);

@@ -15,7 +15,9 @@ export interface OutputEvent {
     | 'env:added'
     | 'env:switched'
     | 'env:list'
-    | 'env:removed';
+    | 'env:removed'
+    | 'install:non-interactive'
+    | 'install:flags-validated';
   data: Record<string, unknown>;
   timestamp: string;
 }
@@ -84,7 +86,8 @@ export function logError(msg: string, err?: Error): void {
 
 /**
  * Reset the cached output mode. Only used in tests.
+ * Pass an explicit mode to force a specific mode without environment detection.
  */
-export function _resetOutputMode(): void {
-  _mode = null;
+export function _resetOutputMode(force?: OutputMode): void {
+  _mode = force ?? null;
 }
