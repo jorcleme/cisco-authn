@@ -64,11 +64,11 @@ Close all 6 design gaps identified during the post-implementation audit to bring
 - `IMPLEMENTATION_GUIDE.md`: Checklist items checked off where implemented
 
 ### Definition of Done
-- [ ] `bun test` passes with 0 failures from project root
-- [ ] `bun run build` succeeds with 0 errors
-- [ ] `grep -ri "authkit" packages/ --exclude-dir=node_modules` returns 0 results (case-insensitive)
-- [ ] `ls packages/` shows only `cli/` and `core/`
-- [ ] AUTH.md contains no `.env` references (only `.env.local`)
+- [x] `bun test` passes with 0 failures from project root
+- [x] `bun run build` succeeds with 0 errors
+- [x] `grep -ri "authkit" packages/ --exclude-dir=node_modules` returns 0 results (case-insensitive)
+- [x] `ls packages/` shows only `cli/` and `core/`
+- [x] AUTH.md contains no `.env` references (only `.env.local`)
 
 ### Must Have
 - All `~/.cisco/authkit/` filesystem paths migrated to `~/.cisco/authn/`
@@ -161,7 +161,7 @@ Max Concurrent: 3 (Wave 1)
 
 ## TODOs
 
-- [ ] 1. Clear Stale Boulder State
+- [x] 1. Clear Stale Boulder State
 
   **What to do**:
   - Read `.sisyphus/boulder.json` — currently points to completed Phase 1 plan
@@ -223,7 +223,7 @@ Max Concurrent: 3 (Wave 1)
   - Files: `.sisyphus/boulder.json`
   - Pre-commit: —
 
-- [ ] 2. Remove Stub Packages
+- [x] 2. Remove Stub Packages
 
   **What to do**:
   - Run `bun test` FIRST and capture baseline test count (expected: 268+)
@@ -320,7 +320,7 @@ Max Concurrent: 3 (Wave 1)
   - Files: `packages/nextjs/`, `packages/nuxt/`, `packages/sveltekit/`, `packages/python/`, `bun.lock`
   - Pre-commit: `bun run build && bun test`
 
-- [ ] 3. Rename `authkit` → `authn` in Filesystem Paths
+- [x] 3. Rename `authkit` → `authn` in Filesystem Paths
 
   **What to do**:
   - Edit `packages/cli/src/lib/env-store.ts`:
@@ -415,7 +415,7 @@ Max Concurrent: 3 (Wave 1)
   - Files: `packages/cli/src/lib/env-store.ts`, `packages/cli/tests/env-commands.test.ts`, `packages/cli/tests/non-interactive-install.test.ts`
   - Pre-commit: `bun test packages/cli/tests`
 
-- [ ] 4. Fix AUTH.md Wiring (`.env` → `.env.local` + Pre-populated Credentials)
+- [x] 4. Fix AUTH.md Wiring (`.env` → `.env.local` + Pre-populated Credentials)
 
   **What to do**:
   - Edit `packages/cli/templates/shared/AUTH.md`:
@@ -509,7 +509,7 @@ Max Concurrent: 3 (Wave 1)
   - Files: `packages/cli/templates/shared/AUTH.md`
   - Pre-commit: —
 
-- [ ] 5. Verify Integration Test Coverage and Fill Gaps
+- [x] 5. Verify Integration Test Coverage and Fill Gaps
 
   **What to do**:
   - Run `bun test packages/cli/tests --reporter=verbose 2>&1` and capture full test enumeration
@@ -594,7 +594,7 @@ Max Concurrent: 3 (Wave 1)
   - Files: `packages/cli/tests/*.test.ts`
   - Pre-commit: `bun test`
 
-- [ ] 6. Documentation Debt Cleanup
+- [x] 6. Documentation Debt Cleanup
 
   **What to do**:
   - Edit `packages/core/package.json`:
@@ -702,19 +702,19 @@ Max Concurrent: 3 (Wave 1)
 
 > 4 review agents run in PARALLEL. ALL must APPROVE. Rejection → fix → re-run.
 
-- [ ] F1. **Plan Compliance Audit** — `oracle`
+- [x] F1. **Plan Compliance Audit** — `oracle`
   Read the plan end-to-end. For each "Must Have": verify implementation exists (read file, grep codebase, run command). For each "Must NOT Have": search codebase for forbidden patterns — reject with file:line if found. Check evidence files exist in `.sisyphus/evidence/`. Compare deliverables against plan.
   Output: `Must Have [N/N] | Must NOT Have [N/N] | Tasks [N/N] | VERDICT: APPROVE/REJECT`
 
-- [ ] F2. **Code Quality Review** — `unspecified-high`
+- [x] F2. **Code Quality Review** — `unspecified-high`
   Run `bun run build` + `bun test`. Review all changed files for: empty catches, console.log in prod, commented-out code, unused imports. Check AI slop: excessive comments, over-abstraction, generic names.
   Output: `Build [PASS/FAIL] | Tests [N pass/N fail] | Files [N clean/N issues] | VERDICT`
 
-- [ ] F3. **Real QA Verification** — `unspecified-high`
+- [x] F3. **Real QA Verification** — `unspecified-high`
   Start from clean state. Execute EVERY QA scenario from EVERY task — follow exact steps, capture evidence. Test cross-task integration (rename + AUTH.md consistency). Test edge cases: `env add` with new path, `env list` after rename. Save to `.sisyphus/evidence/final-qa/`.
   Output: `Scenarios [N/N pass] | Integration [N/N] | Edge Cases [N tested] | VERDICT`
 
-- [ ] F4. **Scope Fidelity Check** — `deep`
+- [x] F4. **Scope Fidelity Check** — `deep`
   For each task: read "What to do", read actual diff (`git diff`). Verify 1:1 — everything in spec was built (no missing), nothing beyond spec was built (no creep). Check "Must NOT do" compliance. Detect cross-task contamination. Flag unaccounted changes.
   Output: `Tasks [N/N compliant] | Contamination [CLEAN/N issues] | Unaccounted [CLEAN/N files] | VERDICT`
 
@@ -747,8 +747,8 @@ cat .sisyphus/boulder.json                        # Expected: completed/cleared 
 ```
 
 ### Final Checklist
-- [ ] All "Must Have" present
-- [ ] All "Must NOT Have" absent
-- [ ] All 268+ tests pass
-- [ ] Build succeeds
-- [ ] No `authkit` references anywhere in the codebase (case-insensitive, excluding .sisyphus/plans/ historical records)
+- [x] All "Must Have" present
+- [x] All "Must NOT Have" absent
+- [x] All 268+ tests pass
+- [x] Build succeeds
+- [x] No `authkit` references anywhere in the codebase (case-insensitive, excluding .sisyphus/plans/ historical records)

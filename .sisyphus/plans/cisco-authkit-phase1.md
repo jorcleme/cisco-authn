@@ -63,12 +63,12 @@ Build a functional `create-cisco-authkit` CLI that a Cisco developer can run, an
 - `packages/core/`, `packages/sveltekit/`, `packages/nextjs/`, `packages/nuxt/`, `packages/python/` — stub `package.json` + empty `src/index.ts`
 
 ### Definition of Done
-- [ ] `bun install` from root succeeds — all workspaces linked
-- [ ] `bun run build` via turbo compiles CLI to `packages/cli/dist/`
-- [ ] `packages/cli/dist/index.js` is executable (`chmod +x` or shebang works)
-- [ ] Running the CLI end-to-end with SvelteKit + Workforce DUO + Web App + OpenID generates valid project structure
-- [ ] `bun test` in `packages/cli/` passes all unit tests (≥90% of scaffolding logic covered)
-- [ ] All 6 package stubs install and resolve as workspaces
+- [x] `bun install` from root succeeds — all workspaces linked
+- [x] `bun run build` via turbo compiles CLI to `packages/cli/dist/`
+- [x] `packages/cli/dist/index.js` is executable (`chmod +x` or shebang works)
+- [x] Running the CLI end-to-end with SvelteKit + Workforce DUO + Web App + OpenID generates valid project structure
+- [x] `bun test` in `packages/cli/` passes all unit tests (≥90% of scaffolding logic covered)
+- [x] All 6 package stubs install and resolve as workspaces
 
 ### Must Have
 - Full `@clack/prompts` decision tree: audience → provider → app type → integration → framework → optional creds → project name
@@ -223,11 +223,11 @@ Max Concurrent: 4 (Wave 1)
   - tsconfig composite projects: https://www.typescriptlang.org/docs/handbook/project-references.html
 
   **Acceptance Criteria**:
-  - [ ] `package.json` exists with `"workspaces": ["packages/*"]`, `"private": true`, `"packageManager": "bun@1.3.8"`
-  - [ ] `turbo.json` valid JSON with `build.dependsOn: ["^build"]`
-  - [ ] `tsconfig.base.json` has `"strict": true` and `"composite": true`
-  - [ ] `.changeset/config.json` has `"baseBranch": "main"`
-  - [ ] `.gitignore` includes `.env` but NOT `.env.example`
+  - [x] `package.json` exists with `"workspaces": ["packages/*"]`, `"private": true`, `"packageManager": "bun@1.3.8"`
+  - [x] `turbo.json` valid JSON with `build.dependsOn: ["^build"]`
+  - [x] `tsconfig.base.json` has `"strict": true` and `"composite": true`
+  - [x] `.changeset/config.json` has `"baseBranch": "main"`
+  - [x] `.gitignore` includes `.env` but NOT `.env.example`
 
   **QA Scenarios**:
 
@@ -323,10 +323,10 @@ Max Concurrent: 4 (Wave 1)
   - @clack/prompts: https://www.npmjs.com/package/@clack/prompts (verify latest version on install)
 
   **Acceptance Criteria**:
-  - [ ] `packages/cli/package.json` exists with `bin.create-cisco-authkit` pointing to `./dist/index.js`
-  - [ ] `packages/cli/package.json` has `"files": ["dist", "templates"]`
-  - [ ] `packages/cli/tsup.config.ts` has `format: ['cjs']` and `banner: { js: '#!/usr/bin/env node' }`
-  - [ ] `packages/cli/tsconfig.json` extends `../../tsconfig.base.json`
+  - [x] `packages/cli/package.json` exists with `bin.create-cisco-authkit` pointing to `./dist/index.js`
+  - [x] `packages/cli/package.json` has `"files": ["dist", "templates"]`
+  - [x] `packages/cli/tsup.config.ts` has `format: ['cjs']` and `banner: { js: '#!/usr/bin/env node' }`
+  - [x] `packages/cli/tsconfig.json` extends `../../tsconfig.base.json`
 
   **QA Scenarios**:
 
@@ -454,9 +454,9 @@ Max Concurrent: 4 (Wave 1)
   - Duo endpoint: `https://cloudsso.cisco.com` — Cisco's internal Duo SSO domain
 
   **Acceptance Criteria**:
-  - [ ] `packages/cli/src/types.ts` exports: `AuthConfig`, `AuthFlow`, `Audience`, `Provider`, `AppType`, `Integration`, `Framework`, `TemplateVars`, `ScaffoldOptions`, `CISCO_ENDPOINTS`, `deriveAuthFlow`
-  - [ ] `bun x tsc --noEmit` on `packages/cli/src/types.ts` passes with zero errors
-  - [ ] `deriveAuthFlow` is a pure function with no side effects
+  - [x] `packages/cli/src/types.ts` exports: `AuthConfig`, `AuthFlow`, `Audience`, `Provider`, `AppType`, `Integration`, `Framework`, `TemplateVars`, `ScaffoldOptions`, `CISCO_ENDPOINTS`, `deriveAuthFlow`
+  - [x] `bun x tsc --noEmit` on `packages/cli/src/types.ts` passes with zero errors
+  - [x] `deriveAuthFlow` is a pure function with no side effects
 
   **QA Scenarios**:
 
@@ -527,10 +527,10 @@ Max Concurrent: 4 (Wave 1)
   - Python PEP 561: `py.typed` marker needed for typed Python packages
 
   **Acceptance Criteria**:
-  - [ ] All 4 TypeScript stubs have `src/index.ts` with `export {}`
-  - [ ] `packages/python/pyproject.toml` exists with correct `[project]` table
-  - [ ] `bun install` from root resolves all 6 packages without errors
-  - [ ] `bun list` shows all workspace packages linked
+  - [x] All 4 TypeScript stubs have `src/index.ts` with `export {}`
+  - [x] `packages/python/pyproject.toml` exists with correct `[project]` table
+  - [x] `bun install` from root resolves all 6 packages without errors
+  - [x] `bun list` shows all workspace packages linked
 
   **QA Scenarios**:
 
@@ -738,11 +738,11 @@ Max Concurrent: 4 (Wave 1)
   - `packages/cli/src/types.ts:CISCO_ENDPOINTS` — reference for understanding which providers map to which
 
   **Acceptance Criteria**:
-  - [ ] `collectAuthConfig()` returns `AuthConfig` typed correctly (tsc passes)
-  - [ ] `authFlow` field on returned object is always one of the 4 canonical values
-  - [ ] Workforce + Okta path forces `appType: 'api'` without showing the question
-  - [ ] `integration` is only set when `appType === 'web-app'`
-  - [ ] `credentials` is `undefined` when user declines credentials prompt
+  - [x] `collectAuthConfig()` returns `AuthConfig` typed correctly (tsc passes)
+  - [x] `authFlow` field on returned object is always one of the 4 canonical values
+  - [x] Workforce + Okta path forces `appType: 'api'` without showing the question
+  - [x] `integration` is only set when `appType === 'web-app'`
+  - [x] `credentials` is `undefined` when user declines credentials prompt
 
   **QA Scenarios**:
 
@@ -856,10 +856,10 @@ Max Concurrent: 4 (Wave 1)
   - `packages/cli/src/types.ts:CISCO_ENDPOINTS` — used in `buildTemplateVars` to resolve provider URLs
 
   **Acceptance Criteria**:
-  - [ ] `substituteVars('Hello {{PROJECT_NAME}}', vars)` returns `'Hello my-app'` when `vars.PROJECT_NAME = 'my-app'`
-  - [ ] `substituteVars('{{MISSING_VAR}}', vars)` throws `Error` with message containing `'MISSING_VAR'`
-  - [ ] `processTemplateFile` reads a file and returns substituted content
-  - [ ] `buildTemplateVars` returns an object satisfying the full `TemplateVars` interface
+  - [x] `substituteVars('Hello {{PROJECT_NAME}}', vars)` returns `'Hello my-app'` when `vars.PROJECT_NAME = 'my-app'`
+  - [x] `substituteVars('{{MISSING_VAR}}', vars)` throws `Error` with message containing `'MISSING_VAR'`
+  - [x] `processTemplateFile` reads a file and returns substituted content
+  - [x] `buildTemplateVars` returns an object satisfying the full `TemplateVars` interface
 
   **QA Scenarios**:
 
@@ -1056,10 +1056,10 @@ Max Concurrent: 4 (Wave 1)
   - `packages/cli/src/types.ts:CISCO_ENDPOINTS` — the actual URL values that will be substituted
 
   **Acceptance Criteria**:
-  - [ ] Every `{{VARIABLE}}` in all shared template files is a valid key in `TemplateVars` interface
-  - [ ] `packages/cli/templates/shared/.env.example` does NOT contain any real credential values
-  - [ ] `packages/cli/templates/shared/AUTH.md` correctly describes the auth flow steps for `auth-code-server`
-  - [ ] `packages/cli/templates/shared/.gitignore` includes `.env` (not `.env.example`)
+  - [x] Every `{{VARIABLE}}` in all shared template files is a valid key in `TemplateVars` interface
+  - [x] `packages/cli/templates/shared/.env.example` does NOT contain any real credential values
+  - [x] `packages/cli/templates/shared/AUTH.md` correctly describes the auth flow steps for `auth-code-server`
+  - [x] `packages/cli/templates/shared/.gitignore` includes `.env` (not `.env.example`)
 
   **QA Scenarios**:
 
@@ -1246,11 +1246,11 @@ Max Concurrent: 4 (Wave 1)
   - `packages/cli/src/types.ts:AuthFlow` — used to look up `auth-flows/{authFlow}/` directory
 
   **Acceptance Criteria**:
-  - [ ] `resolveTemplatePaths` returns correct paths for each `authFlow` × `framework` combination
-  - [ ] `scaffold()` creates all expected files in `destDir`
-  - [ ] `.env` is only created when `config.credentials` is defined
-  - [ ] No credential values appear in any file other than `.env`
-  - [ ] `directoryExists()` returns `true` for non-empty dirs, `false` for missing/empty
+  - [x] `resolveTemplatePaths` returns correct paths for each `authFlow` × `framework` combination
+  - [x] `scaffold()` creates all expected files in `destDir`
+  - [x] `.env` is only created when `config.credentials` is defined
+  - [x] No credential values appear in any file other than `.env`
+  - [x] `directoryExists()` returns `true` for non-empty dirs, `false` for missing/empty
 
   **QA Scenarios**:
 
@@ -1482,11 +1482,11 @@ Max Concurrent: 4 (Wave 1)
   - `fetch()` is available natively in Node 18+ and Bun — no node-fetch needed
 
   **Acceptance Criteria**:
-  - [ ] `buildAuthorizationUrl` produces a URL with `response_type=code`, `client_id`, `redirect_uri`, `scope`, `state` params
-  - [ ] `exchangeCodeForTokens` sends POST with `Authorization: Basic {base64(id:secret)}` and `grant_type=authorization_code`
-  - [ ] `introspectToken` sends to `.../introspect` endpoint and returns `{ active: false }` on non-200 response (no throw)
-  - [ ] `refreshAccessToken` sends `grant_type=refresh_token` with Basic auth
-  - [ ] The file compiles cleanly with `bun x tsc --noEmit`
+  - [x] `buildAuthorizationUrl` produces a URL with `response_type=code`, `client_id`, `redirect_uri`, `scope`, `state` params
+  - [x] `exchangeCodeForTokens` sends POST with `Authorization: Basic {base64(id:secret)}` and `grant_type=authorization_code`
+  - [x] `introspectToken` sends to `.../introspect` endpoint and returns `{ active: false }` on non-200 response (no throw)
+  - [x] `refreshAccessToken` sends `grant_type=refresh_token` with Basic auth
+  - [x] The file compiles cleanly with `bun x tsc --noEmit`
 
   **QA Scenarios**:
 
@@ -1682,11 +1682,11 @@ Max Concurrent: 4 (Wave 1)
   - `packages/cli/src/types.ts:TemplateVars` — the `{{CISCO_TOKEN_URL}}` and `{{CISCO_AUTH_URL}}` vars in auth.ts
 
   **Acceptance Criteria**:
-  - [ ] All 9 files listed above exist in `templates/framework-wiring/sveltekit/`
-  - [ ] `hooks.server.ts` exports `handle` conforming to SvelteKit `Handle` type
-  - [ ] `auth.ts` exports `requireAuth`, `validateSession`, `createSession`, `clearSession`
-  - [ ] All `cookies.set()` calls include `httpOnly: true` and `secure: import.meta.env.PROD`
-  - [ ] `package.json.tpl` contains `{{PROJECT_NAME}}` placeholder
+  - [x] All 9 files listed above exist in `templates/framework-wiring/sveltekit/`
+  - [x] `hooks.server.ts` exports `handle` conforming to SvelteKit `Handle` type
+  - [x] `auth.ts` exports `requireAuth`, `validateSession`, `createSession`, `clearSession`
+  - [x] All `cookies.set()` calls include `httpOnly: true` and `secure: import.meta.env.PROD`
+  - [x] `package.json.tpl` contains `{{PROJECT_NAME}}` placeholder
 
   **QA Scenarios**:
 
@@ -1755,10 +1755,10 @@ Max Concurrent: 4 (Wave 1)
   - `packages/cli/src/types.ts:AuthFlow` — the 4 auth flow values; all need a template dir
 
   **Acceptance Criteria**:
-  - [ ] `templates/auth-flows/` has 4 subdirectories (auth-code-server, auth-code-pkce, client-credentials, saml)
-  - [ ] `templates/framework-wiring/` has 5 subdirectories (sveltekit, nextjs, nuxt, python, ts-lib)
-  - [ ] Each stub dir has at least one file (prevents `cpSync` errors on empty dirs)
-  - [ ] All stub `package.json.tpl` files contain `{{PROJECT_NAME}}` placeholder
+  - [x] `templates/auth-flows/` has 4 subdirectories (auth-code-server, auth-code-pkce, client-credentials, saml)
+  - [x] `templates/framework-wiring/` has 5 subdirectories (sveltekit, nextjs, nuxt, python, ts-lib)
+  - [x] Each stub dir has at least one file (prevents `cpSync` errors on empty dirs)
+  - [x] All stub `package.json.tpl` files contain `{{PROJECT_NAME}}` placeholder
 
   **QA Scenarios**:
 
@@ -1903,11 +1903,11 @@ Max Concurrent: 4 (Wave 1)
   - `@clack/prompts` README — `p.spinner()`, `p.note()`, `p.outro()` usage
 
   **Acceptance Criteria**:
-  - [ ] `--version` flag prints version and exits 0
-  - [ ] `--help` flag prints usage and exits 0
-  - [ ] Successful scaffold exits 0 with outro message
-  - [ ] Failed scaffold exits 1 with error message
-  - [ ] Pre-existing directory triggers overwrite confirmation prompt
+  - [x] `--version` flag prints version and exits 0
+  - [x] `--help` flag prints usage and exits 0
+  - [x] Successful scaffold exits 0 with outro message
+  - [x] Failed scaffold exits 1 with error message
+  - [x] Pre-existing directory triggers overwrite confirmation prompt
 
   **QA Scenarios**:
 
@@ -1943,7 +1943,7 @@ Max Concurrent: 4 (Wave 1)
   **Commit**: YES (Wave 4-5 group commit with Tasks 11, 13-15)
   - Message: `feat(cli): add stub templates, entrypoint, tests, and build config`
 
-- [ ] 13. Unit Tests — Substitution Engine
+- [x] 13. Unit Tests — Substitution Engine
 
   **What to do**:
   Create `packages/cli/tests/substitution.test.ts` with comprehensive unit tests for the substitution engine.
@@ -2062,9 +2062,9 @@ Max Concurrent: 4 (Wave 1)
   - bun:test docs: https://bun.sh/docs/test/writing
 
   **Acceptance Criteria**:
-  - [ ] All tests pass: `bun test packages/cli/tests/substitution.test.ts`
-  - [ ] ≥8 test cases covering: happy path, missing vars, multi-var, no-var, placeholder fallbacks, provider endpoints
-  - [ ] Zero `as any` except where testing error conditions with invalid input
+  - [x] All tests pass: `bun test packages/cli/tests/substitution.test.ts`
+  - [x] ≥8 test cases covering: happy path, missing vars, multi-var, no-var, placeholder fallbacks, provider endpoints
+  - [x] Zero `as any` except where testing error conditions with invalid input
 
   **QA Scenarios**:
 
@@ -2180,9 +2180,9 @@ Max Concurrent: 4 (Wave 1)
   - bun:test: `describe`, `test`, `expect`, `beforeAll`, `afterAll`
 
   **Acceptance Criteria**:
-  - [ ] All tests pass: `bun test packages/cli/tests/scaffolder.test.ts`
-  - [ ] ≥7 test cases covering: path resolution for each authFlow, each framework, directoryExists behavior
-  - [ ] No real project files created in `/tmp` that aren't cleaned up
+  - [x] All tests pass: `bun test packages/cli/tests/scaffolder.test.ts`
+  - [x] ≥7 test cases covering: path resolution for each authFlow, each framework, directoryExists behavior
+  - [x] No real project files created in `/tmp` that aren't cleaned up
 
   **QA Scenarios**:
 
@@ -2200,7 +2200,7 @@ Max Concurrent: 4 (Wave 1)
   **Commit**: YES (Wave 4-5 group commit)
   - Message: `feat(cli): add stub templates, entrypoint, tests, and build config`
 
-- [ ] 15. tsup Build + E2E CLI Smoke Test
+- [x] 15. tsup Build + E2E CLI Smoke Test
 
   **What to do**:
   Verify the full build pipeline works and the built binary executes correctly end-to-end. This task is primarily about verification, not new implementation (tsup.config.ts was created in Task 2). Fix any issues found.
@@ -2241,11 +2241,11 @@ Max Concurrent: 4 (Wave 1)
   - `packages/cli/package.json` — bin field and scripts
 
   **Acceptance Criteria**:
-  - [ ] `bun run build` exits 0 and creates `packages/cli/dist/index.js`
-  - [ ] `head -1 packages/cli/dist/index.js` outputs `#!/usr/bin/env node`
-  - [ ] `bun test` (all packages) exits 0 with ≥12 test cases passing
-  - [ ] `node packages/cli/dist/index.js --version` prints version and exits 0
-  - [ ] E2E: Running the built CLI through the full decision tree generates a valid `test-app/` directory
+  - [x] `bun run build` exits 0 and creates `packages/cli/dist/index.js`
+  - [x] `head -1 packages/cli/dist/index.js` outputs `#!/usr/bin/env node`
+  - [x] `bun test` (all packages) exits 0 with ≥12 test cases passing
+  - [x] `node packages/cli/dist/index.js --version` prints version and exits 0
+  - [x] E2E: Running the built CLI through the full decision tree generates a valid `test-app/` directory
 
   **QA Scenarios**:
 
@@ -2289,19 +2289,19 @@ Max Concurrent: 4 (Wave 1)
 
 ## Final Verification Wave
 
-- [ ] F1. **Plan Compliance Audit** — `oracle`
+- [x] F1. **Plan Compliance Audit** — `oracle`
   Read the plan end-to-end. For each "Must Have": verify implementation exists (read file, run command, check binary). For each "Must NOT Have": search codebase for forbidden patterns (`grep -r "hardcoded"`, `grep -rn "PKCE"` in auth-code-server, `grep -rn "bun-workspaces"`). Check evidence files in `.sisyphus/evidence/`. Compare deliverables against plan.
   Output: `Must Have [N/N] | Must NOT Have [N/N] | Tasks [N/N] | VERDICT: APPROVE/REJECT`
 
-- [ ] F2. **Code Quality + bun test** — `unspecified-high`
+- [x] F2. **Code Quality + bun test** — `unspecified-high`
   Run `bun install && bun run build && bun test` from root. Review all `packages/cli/src/` files for: `as any`, `@ts-ignore`, empty catches, `console.log` in non-CLI code, commented-out blocks, unused imports. Check for AI slop: excessive comments, generic names (`data`, `result`, `item`), over-abstraction.
   Output: `Build [PASS/FAIL] | Tests [N pass/N fail] | Files [N clean/N issues] | VERDICT`
 
-- [ ] F3. **Real E2E QA — Run the CLI** — `unspecified-high`
+- [x] F3. **Real E2E QA — Run the CLI** — `unspecified-high`
   Use `interactive_bash` (tmux). Run `node packages/cli/dist/index.js` (or `bunx create-cisco-authkit`). Navigate the decision tree: Workforce → DUO → Web App → OpenID → SvelteKit → skip creds → project name `test-app`. Verify ALL expected output files exist with correct content. Verify `.env.example` has correct Cisco endpoints. Verify NO credentials appear in any `.ts` file.
   Output: `Decision tree [PASS/FAIL] | Files generated [N/N] | Secrets check [CLEAN/FAIL] | VERDICT`
 
-- [ ] F4. **Scope Fidelity Check** — `deep`
+- [x] F4. **Scope Fidelity Check** — `deep`
   For each task: read "What to do", then read actual files created (git status / file tree). Verify 1:1 — everything specified was built, nothing beyond scope was added. Check "Must NOT do" compliance per-task. Flag cross-task contamination (e.g., Task 9 touching framework-wiring files). Flag unaccounted files.
   Output: `Tasks [N/N compliant] | Contamination [CLEAN/N issues] | Unaccounted [CLEAN/N files] | VERDICT`
 
@@ -2334,9 +2334,9 @@ node packages/cli/dist/index.js --version  # Expected: prints version
 ```
 
 ### Final Checklist
-- [ ] All "Must Have" items implemented
-- [ ] All "Must NOT Have" patterns absent from codebase
-- [ ] `bun test` passes with ≥12 test cases covering substitution + scaffolder
-- [ ] Running CLI produces a valid SvelteKit project structure for Workforce DUO → Web App → OpenID path
-- [ ] Generated project has ZERO hardcoded credentials
-- [ ] All 6 workspace packages resolve correctly
+- [x] All "Must Have" items implemented
+- [x] All "Must NOT Have" patterns absent from codebase
+- [x] `bun test` passes with ≥12 test cases covering substitution + scaffolder
+- [x] Running CLI produces a valid SvelteKit project structure for Workforce DUO → Web App → OpenID path
+- [x] Generated project has ZERO hardcoded credentials
+- [x] All 6 workspace packages resolve correctly

@@ -218,15 +218,15 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/src/machine/install-machine.ts`, `install-machine.types.ts`, `guards.ts`
 
 **DoD**:
-- [ ] XState v5 actor (`createMachine`) with all states listed in architecture above
-- [ ] Typed `Context` (carries `cwd`, `framework`, `config`, `projectInfo`, `error`, `retryCount`)
-- [ ] Typed `Events` union (DETECT, DETECT_DONE, DETECT_FAIL, PROMPT_DONE, CANCEL, SCAFFOLD_DONE, SCAFFOLD_FAIL, VALIDATE_DONE, VALIDATE_FAIL, RETRY)
-- [ ] Guard `canRetry`: `retryCount < 3`
-- [ ] Guard `hasCredentials`: context has non-empty clientId + discoveryUrl
-- [ ] Machine is **pure** — no side effects inside state nodes (actions are callbacks passed in)
-- [ ] `createActor(installMachine, { input: { cwd } })` API
-- [ ] Unit tests: each state transition tested in isolation
-- [ ] TSC clean, `bun test` passes
+- [x] XState v5 actor (`createMachine`) with all states listed in architecture above
+- [x] Typed `Context` (carries `cwd`, `framework`, `config`, `projectInfo`, `error`, `retryCount`)
+- [x] Typed `Events` union (DETECT, DETECT_DONE, DETECT_FAIL, PROMPT_DONE, CANCEL, SCAFFOLD_DONE, SCAFFOLD_FAIL, VALIDATE_DONE, VALIDATE_FAIL, RETRY)
+- [x] Guard `canRetry`: `retryCount < 3`
+- [x] Guard `hasCredentials`: context has non-empty clientId + discoveryUrl
+- [x] Machine is **pure** — no side effects inside state nodes (actions are callbacks passed in)
+- [x] `createActor(installMachine, { input: { cwd } })` API
+- [x] Unit tests: each state transition tested in isolation
+- [x] TSC clean, `bun test` passes
 
 **Implementation Notes**:
 - Use XState v5 `setup({ types, guards, actions })` factory
@@ -242,14 +242,14 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/src/streaming/ndjson-emitter.ts`, `event-types.ts`
 
 **DoD**:
-- [ ] `NDJSONEmitter` class with typed `emit(event: NDJSONEvent)` method
-- [ ] In `human` output mode: events are pretty-printed to stderr (no JSON leakage to stdout)
-- [ ] In `json` output mode: events are written as NDJSON to stdout, one per line, no ANSI codes
-- [ ] `event-types.ts` exports a Zod schema for every event type in the catalog above (13 events)
-- [ ] `NDJSONEmitter` subscribes to the XState actor's `snapshot` changes and maps state → event
-- [ ] Events are ordered and non-overlapping (no duplicate `detection:start` on retry)
-- [ ] Unit tests: each event type validates against its Zod schema
-- [ ] TSC clean
+- [x] `NDJSONEmitter` class with typed `emit(event: NDJSONEvent)` method
+- [x] In `human` output mode: events are pretty-printed to stderr (no JSON leakage to stdout)
+- [x] In `json` output mode: events are written as NDJSON to stdout, one per line, no ANSI codes
+- [x] `event-types.ts` exports a Zod schema for every event type in the catalog above (13 events)
+- [x] `NDJSONEmitter` subscribes to the XState actor's `snapshot` changes and maps state → event
+- [x] Events are ordered and non-overlapping (no duplicate `detection:start` on retry)
+- [x] Unit tests: each event type validates against its Zod schema
+- [x] TSC clean
 
 **Implementation Notes**:
 - Use `actor.subscribe(snapshot => ...)` from XState v5
@@ -265,7 +265,7 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/core/package.json`, `tsconfig.json`, `src/index.ts`, turbo.json update
 
 **DoD**:
-- [ ] `packages/core/` workspace created with correct `package.json`:
+- [x] `packages/core/` workspace created with correct `package.json`:
   ```json
   {
     "name": "@cisco/authkit-core",
@@ -276,12 +276,12 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
     }
   }
   ```
-- [ ] `tsconfig.json` extends `../../tsconfig.base.json`
-- [ ] `src/index.ts` barrel with placeholder exports (populated in Task 4)
-- [ ] Added to `packages/*/` in root `package.json#workspaces`
-- [ ] `turbo.json` pipeline includes `@cisco/authkit-core#build`
-- [ ] `bun install` from root resolves workspace successfully
-- [ ] TSC clean
+- [x] `tsconfig.json` extends `../../tsconfig.base.json`
+- [x] `src/index.ts` barrel with placeholder exports (populated in Task 4)
+- [x] Added to `packages/*/` in root `package.json#workspaces`
+- [x] `turbo.json` pipeline includes `@cisco/authkit-core#build`
+- [x] `bun install` from root resolves workspace successfully
+- [x] TSC clean
 
 ---
 
@@ -293,21 +293,21 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/core/src/session/`, `packages/core/src/oidc/`, `packages/core/src/errors/`
 
 **DoD**:
-- [ ] **`CiscoSession` type**: `{ user: CiscoUser, accessToken: string, expiresAt: number, refreshToken?: string }`
-- [ ] **`CiscoUser` type**: `{ sub: string, email: string, name?: string, groups?: string[], ciscoCec?: string }`
-- [ ] **`SessionManager`** class:
+- [x] **`CiscoSession` type**: `{ user: CiscoUser, accessToken: string, expiresAt: number, refreshToken?: string }`
+- [x] **`CiscoUser` type**: `{ sub: string, email: string, name?: string, groups?: string[], ciscoCec?: string }`
+- [x] **`SessionManager`** class:
   - `get(): Promise<CiscoSession | null>` — reads from framework's session mechanism (abstract)
   - `refresh(): Promise<CiscoSession>` — triggers token refresh
   - `destroy(): Promise<void>` — invalidates session
   - `isExpired(session: CiscoSession): boolean`
-- [ ] **`OIDCConfig` builder**: `createOIDCConfig({ clientId, clientSecret, discoveryUrl, redirectUri, scopes })` → returns Auth.js-compatible provider config
-- [ ] **`PKCEUtils`**: `generateCodeVerifier()`, `generateCodeChallenge(verifier)`, `generateState()` — wrappers over Web Crypto API
-- [ ] **`CiscoAuthError`**: `code`, `message`, `retryable`, `originalError?` — extends `Error`
-- [ ] **`CiscoSessionError`**: extends `CiscoAuthError`, adds `sessionId?`
-- [ ] **No hardcoded endpoints** — all URLs passed via constructor/factory options
-- [ ] Minimum 20 unit tests in `packages/core/tests/`
-- [ ] `bun build` produces clean ESM + CJS dual output
-- [ ] TSC clean, no `as any`
+- [x] **`OIDCConfig` builder**: `createOIDCConfig({ clientId, clientSecret, discoveryUrl, redirectUri, scopes })` → returns Auth.js-compatible provider config
+- [x] **`PKCEUtils`**: `generateCodeVerifier()`, `generateCodeChallenge(verifier)`, `generateState()` — wrappers over Web Crypto API
+- [x] **`CiscoAuthError`**: `code`, `message`, `retryable`, `originalError?` — extends `Error`
+- [x] **`CiscoSessionError`**: extends `CiscoAuthError`, adds `sessionId?`
+- [x] **No hardcoded endpoints** — all URLs passed via constructor/factory options
+- [x] Minimum 20 unit tests in `packages/core/tests/`
+- [x] `bun build` produces clean ESM + CJS dual output
+- [x] TSC clean, no `as any`
 
 **Critical**: The package must NOT import from `packages/cli/` — it is a standalone runtime library.
 
@@ -319,17 +319,17 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: All `packages/cli/templates/` auth files; `packages/cli/src/scaffolder.ts`
 
 **DoD**:
-- [ ] Each framework template imports types from `@cisco/authkit-core` instead of defining them inline:
+- [x] Each framework template imports types from `@cisco/authkit-core` instead of defining them inline:
   - `CiscoSession`, `CiscoUser` used in framework auth helpers
   - `CiscoAuthError` caught in error boundaries
-- [ ] `OIDC provider config` in each template calls `createOIDCConfig()` from core instead of manual object construction
-- [ ] `scaffolder.ts` adds `@cisco/authkit-core` to `package.json` `dependencies` when writing files
-- [ ] **`.npmrc` generation** added to `scaffolder.ts`:
+- [x] `OIDC provider config` in each template calls `createOIDCConfig()` from core instead of manual object construction
+- [x] `scaffolder.ts` adds `@cisco/authkit-core` to `package.json` `dependencies` when writing files
+- [x] **`.npmrc` generation** added to `scaffolder.ts`:
   - Written to `{projectRoot}/.npmrc` with Artifactory registry config
   - `{{CISCO_ARTIFACTORY_TOKEN}}` and `{{CISCO_ARTIFACTORY_EMAIL}}` are literal placeholders (not substituted — developer fills them in)
   - `.npmrc` added to `.gitignore` (same logic as `.env.local`)
-- [ ] E2E smoke: all 6 frameworks still scaffold successfully; no `{{VAR}}` tokens remain in non-`.npmrc` files
-- [ ] `bun test` still passes ≥155 tests
+- [x] E2E smoke: all 6 frameworks still scaffold successfully; no `{{VAR}}` tokens remain in non-`.npmrc` files
+- [x] `bun test` still passes ≥155 tests
 
 ---
 
@@ -341,19 +341,19 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/src/lib/env-store.ts`
 
 **DoD**:
-- [ ] `EnvStore` class with methods:
+- [x] `EnvStore` class with methods:
   - `list(): Promise<EnvRecord[]>` — read all `~/.cisco/authkit/envs/*.json`
   - `get(name: string): Promise<EnvRecord | null>`
   - `add(name: string, creds: AuthCredentials): Promise<void>` — atomic write (write to `.tmp`, rename)
   - `remove(name: string): Promise<void>`
   - `getActive(): Promise<string | null>` — reads `~/.cisco/authkit/active-env`
   - `setActive(name: string): Promise<void>` — atomic write
-- [ ] Store directory auto-created on first use with `chmod 0700`
-- [ ] Each env file written with `chmod 0600` (no group/world read)
-- [ ] Atomic writes via temp file + rename (prevents partial writes on crash)
-- [ ] `EnvRecord` schema validated with Zod on read (corrupt files → `EnvStore.get()` returns `null`, logs warning)
-- [ ] 15+ unit tests using temp dir fixtures
-- [ ] TSC clean
+- [x] Store directory auto-created on first use with `chmod 0700`
+- [x] Each env file written with `chmod 0600` (no group/world read)
+- [x] Atomic writes via temp file + rename (prevents partial writes on crash)
+- [x] `EnvRecord` schema validated with Zod on read (corrupt files → `EnvStore.get()` returns `null`, logs warning)
+- [x] 15+ unit tests using temp dir fixtures
+- [x] TSC clean
 
 ---
 
@@ -363,31 +363,31 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/src/commands/env/add.ts`, `switch.ts`, `list.ts`, `remove.ts`; `packages/cli/src/index.ts` (router)
 
 **DoD**:
-- [ ] **`create-cisco-authkit env add [name]`**:
+- [x] **`create-cisco-authkit env add [name]`**:
   - If name not provided, prompts `p.text({ message: 'Environment name?' })`
   - Prompts for `clientId` (text), `clientSecret` (password), `discoveryUrl` (text, optional), `tokenIntrospectionUrl` (text, optional)
   - Saves via `EnvStore.add()`
   - Offers to set as active: `p.confirm({ message: 'Set as active environment?' })`
   - Emits `env:added` NDJSON event in JSON mode
-- [ ] **`create-cisco-authkit env switch <name>`**:
+- [x] **`create-cisco-authkit env switch <name>`**:
   - Validates env exists before switching
   - Calls `EnvStore.setActive(name)`
   - Emits `env:switched` NDJSON event
-- [ ] **`create-cisco-authkit env list`**:
+- [x] **`create-cisco-authkit env list`**:
   - Table output in human mode (name | clientId (masked) | created | active★)
   - JSON array output in JSON mode
-- [ ] **`create-cisco-authkit env remove <name>`**:
+- [x] **`create-cisco-authkit env remove <name>`**:
   - Confirms before delete: `p.confirm({ message: 'Remove env X?' })`
   - Refuses to remove active env without switching first
   - Emits `env:removed` NDJSON event
-- [ ] **CLI routing in `index.ts`**: Switch from current `process.argv` parsing to **yargs**
+- [x] **CLI routing in `index.ts`**: Switch from current `process.argv` parsing to **yargs**
   - `install` (default command, kept for backwards compatibility)
   - `env <subcommand>` command group
   - `--json` global flag wires to output mode
   - `--version` / `--help` preserved
-- [ ] **Integration with install flow**: If active env exists and `hasCredentials` guard passes, pre-fill `AuthConfig.credentials` from active env; emit `env:loaded` NDJSON event; prompt user to confirm or override
-- [ ] 20+ unit tests for env commands (mock `EnvStore`)
-- [ ] TSC clean
+- [x] **Integration with install flow**: If active env exists and `hasCredentials` guard passes, pre-fill `AuthConfig.credentials` from active env; emit `env:loaded` NDJSON event; prompt user to confirm or override
+- [x] 20+ unit tests for env commands (mock `EnvStore`)
+- [x] TSC clean
 
 **New Dependencies**: `yargs`, `@types/yargs`
 
@@ -401,19 +401,19 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/src/commands/install.ts`, `packages/cli/src/index.ts`
 
 **DoD**:
-- [ ] Extract install logic from `index.ts` into `commands/install.ts`
-- [ ] `install.ts` creates the XState actor, attaches `NDJSONEmitter`, starts the machine
-- [ ] All async side effects (detect, scaffold, validate) are passed to the machine as `services` via `fromPromise`
-- [ ] Human-mode output (spinners, `p.intro`, `p.outro`, `p.note`) driven by actor subscription, not scattered through async functions
-- [ ] Cancellation: `Ctrl+C` sends `CANCEL` event to machine, actor stops cleanly, exit code 130
-- [ ] Error recovery: on any retryable error state, machine prompts `p.confirm({ message: 'Retry?' })` before looping
-- [ ] Exit codes:
+- [x] Extract install logic from `index.ts` into `commands/install.ts`
+- [x] `install.ts` creates the XState actor, attaches `NDJSONEmitter`, starts the machine
+- [x] All async side effects (detect, scaffold, validate) are passed to the machine as `services` via `fromPromise`
+- [x] Human-mode output (spinners, `p.intro`, `p.outro`, `p.note`) driven by actor subscription, not scattered through async functions
+- [x] Cancellation: `Ctrl+C` sends `CANCEL` event to machine, actor stops cleanly, exit code 130
+- [x] Error recovery: on any retryable error state, machine prompts `p.confirm({ message: 'Retry?' })` before looping
+- [x] Exit codes:
   - `0` — success
   - `1` — non-retryable error
   - `2` — user cancelled
   - `130` — SIGINT
-- [ ] `bun test` passes all existing tests
-- [ ] TSC clean
+- [x] `bun test` passes all existing tests
+- [x] TSC clean
 
 ---
 
@@ -423,17 +423,17 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/src/scaffolder.ts`, `packages/cli/src/lib/credential-store.ts`
 
 **DoD**:
-- [ ] `.npmrc` content matches exactly:
+- [x] `.npmrc` content matches exactly:
   ```ini
   @cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/
   //repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken={{CISCO_ARTIFACTORY_TOKEN}}
   //repo-art.cisco.com/artifactory/api/npm/npm-remote/:email={{CISCO_ARTIFACTORY_EMAIL}}
   //repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true
   ```
-- [ ] `.gitignore` additions: `.env.local`, `.npmrc` (in addition to existing `.env*.local` pattern)
-- [ ] If `.npmrc` already exists, scaffolder appends the `@cisco:registry` block (does not overwrite) — idempotent
-- [ ] `AUTH.md` updated with Artifactory setup instructions (token retrieval URL, how to set `CISCO_ARTIFACTORY_TOKEN`)
-- [ ] Tests: scaffolder test suite updated for new `.npmrc` write behavior
+- [x] `.gitignore` additions: `.env.local`, `.npmrc` (in addition to existing `.env*.local` pattern)
+- [x] If `.npmrc` already exists, scaffolder appends the `@cisco:registry` block (does not overwrite) — idempotent
+- [x] `AUTH.md` updated with Artifactory setup instructions (token retrieval URL, how to set `CISCO_ARTIFACTORY_TOKEN`)
+- [x] Tests: scaffolder test suite updated for new `.npmrc` write behavior
 
 ---
 
@@ -445,23 +445,23 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/tests/`, `packages/core/tests/`
 
 **DoD**:
-- [ ] **XState machine tests** (Task 1 baseline + full coverage):
+- [x] **XState machine tests** (Task 1 baseline + full coverage):
   - All state transitions tested
   - Guard predicates tested in isolation
   - Retry loop: 3 retries → terminal error
   - Cancellation tested
-- [ ] **NDJSON event tests**:
+- [x] **NDJSON event tests**:
   - All 13 event types emit valid JSON (parseable, schema-valid)
   - Human mode: no JSON on stdout
   - JSON mode: no ANSI codes in output
-- [ ] **Env store tests** (Task 6):
+- [x] **Env store tests** (Task 6):
   - Concurrent add (race condition test with `Promise.all`)
   - Corrupt file handling (Zod parse failure → returns null, doesn't crash)
   - Permission check: files created with 0600
-- [ ] **Env command integration tests** (Task 7):
+- [x] **Env command integration tests** (Task 7):
   - `env add` → `env list` → `env switch` → `install` (pre-fill) full flow
-- [ ] **Total**: ≥200 tests passing (up from 155)
-- [ ] `bun test --coverage` reported (target: 80% line coverage on new code)
+- [x] **Total**: ≥200 tests passing (up from 155)
+- [x] `bun test --coverage` reported (target: 80% line coverage on new code)
 
 ---
 
@@ -471,13 +471,13 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `packages/cli/tests/e2e-smoke.ts`
 
 **DoD**:
-- [ ] All 6 frameworks still scaffold successfully (existing check preserved)
-- [ ] `.npmrc` is written with correct `@cisco:registry` content
-- [ ] `.npmrc` is in `.gitignore`
-- [ ] `.env.local` is still in `.gitignore`
-- [ ] `package.json` in generated project includes `@cisco/authkit-core` as dependency
-- [ ] NDJSON mode: run CLI with `CISCO_NO_PROMPT=1` + `--json`, parse all stdout lines as JSON, verify `done` event present
-- [ ] All 6/6 frameworks PASS
+- [x] All 6 frameworks still scaffold successfully (existing check preserved)
+- [x] `.npmrc` is written with correct `@cisco:registry` content
+- [x] `.npmrc` is in `.gitignore`
+- [x] `.env.local` is still in `.gitignore`
+- [x] `package.json` in generated project includes `@cisco/authkit-core` as dependency
+- [x] NDJSON mode: run CLI with `CISCO_NO_PROMPT=1` + `--json`, parse all stdout lines as JSON, verify `done` event present
+- [x] All 6/6 frameworks PASS
 
 ---
 
@@ -487,15 +487,15 @@ The `.npmrc` is added to `.gitignore` alongside `.env.local`.
 **Files**: `README.md`, `packages/cli/templates/shared/AUTH.md`, `IMPLEMENTATION_GUIDE.md`
 
 **DoD**:
-- [ ] `README.md` updated:
+- [x] `README.md` updated:
   - `env` subcommand documented with examples
   - NDJSON streaming section (pipe example: `create-cisco-authkit install | jq .type`)
   - Artifactory setup section (prerequisite before running)
-- [ ] `AUTH.md` updated:
+- [x] `AUTH.md` updated:
   - Artifactory token retrieval steps
   - `.npmrc` setup instructions
   - Link to Cisco Artifactory portal
-- [ ] `IMPLEMENTATION_GUIDE.md` updated with Phase 3 patterns
+- [x] `IMPLEMENTATION_GUIDE.md` updated with Phase 3 patterns
 
 ---
 
@@ -542,16 +542,16 @@ Task 7 → Task 10 (testing)
 
 All of the following must be true before Phase 3 is considered complete:
 
-- [ ] `bun test` passes ≥200 tests with 0 failures
-- [ ] `tsc --noEmit` exits 0 across all packages
-- [ ] E2E smoke: 6/6 frameworks PASS, including `.npmrc` + `.gitignore` checks
-- [ ] NDJSON smoke: `create-cisco-authkit install --json | jq .type` produces valid event stream
-- [ ] `create-cisco-authkit env add staging` → `env list` → `env switch staging` flow works end-to-end
-- [ ] `packages/core/` builds with `bun build` to clean ESM + CJS output
-- [ ] No `as any`, `@ts-ignore`, `@ts-expect-error` in any source file
-- [ ] No hardcoded Cisco endpoint URLs in `packages/core/` source
-- [ ] `.npmrc` written by scaffolder matches exact format specified above
-- [ ] `README.md` reflects new Phase 3 capabilities
+- [x] `bun test` passes ≥200 tests with 0 failures
+- [x] `tsc --noEmit` exits 0 across all packages
+- [x] E2E smoke: 6/6 frameworks PASS, including `.npmrc` + `.gitignore` checks
+- [x] NDJSON smoke: `create-cisco-authkit install --json | jq .type` produces valid event stream
+- [x] `create-cisco-authkit env add staging` → `env list` → `env switch staging` flow works end-to-end
+- [x] `packages/core/` builds with `bun build` to clean ESM + CJS output
+- [x] No `as any`, `@ts-ignore`, `@ts-expect-error` in any source file
+- [x] No hardcoded Cisco endpoint URLs in `packages/core/` source
+- [x] `.npmrc` written by scaffolder matches exact format specified above
+- [x] `README.md` reflects new Phase 3 capabilities
 
 ---
 

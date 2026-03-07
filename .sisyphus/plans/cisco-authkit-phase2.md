@@ -90,12 +90,12 @@ A Cisco developer running `npx create-cisco-authkit` for any of the 6 supported 
 12. **Updated tests** — ≥120 tests passing
 
 ### Definition of Done
-- [ ] `bun test` passes ≥120 tests, 0 fail
-- [ ] `create-cisco-authkit install | jq` works (JSON output parseable)
-- [ ] `grep -r 'if.*framework.*===' packages/cli/src/` returns 0 results (no branching)
-- [ ] `grep -rn 'CLIENT_SECRET' packages/cli/src/` shows only masked/redacted references
-- [ ] Running CLI end-to-end for all 6 frameworks generates valid project structure
-- [ ] Generated `.env.local` appears in target project's `.gitignore`
+- [x] `bun test` passes ≥120 tests, 0 fail
+- [x] `create-cisco-authkit install | jq` works (JSON output parseable)
+- [x] `grep -r 'if.*framework.*===' packages/cli/src/` returns 0 results (no branching)
+- [x] `grep -rn 'CLIENT_SECRET' packages/cli/src/` shows only masked/redacted references
+- [x] Running CLI end-to-end for all 6 frameworks generates valid project structure
+- [x] Generated `.env.local` appears in target project's `.gitignore`
 
 ---
 
@@ -285,7 +285,7 @@ Parallel Speedup: ~50% faster than sequential
 
 ## TODOs
 
- [ ] 1. FrameworkConfig Interface + Registry + Per-Framework Configs
+ [x] 1. FrameworkConfig Interface + Registry + Per-Framework Configs
 
   **What to do**:
   - Create `packages/cli/src/lib/framework-config.ts` with the `FrameworkConfig` interface and `loadFrameworkConfigs()` registry function
@@ -305,13 +305,13 @@ Parallel Speedup: ~50% faster than sequential
   - Do NOT add `as any` casts
 
   **Acceptance Criteria**:
-  - [ ] `grep -r "framework === " packages/cli/src/` returns 0 results
-  - [ ] `loadFrameworkConfigs()` returns a `Map` with all 6 framework keys
-  - [ ] `bun x tsc --noEmit` on all new files passes with 0 errors
+  - [x] `grep -r "framework === " packages/cli/src/` returns 0 results
+  - [x] `loadFrameworkConfigs()` returns a `Map` with all 6 framework keys
+  - [x] `bun x tsc --noEmit` on all new files passes with 0 errors
 
 ---
 
- [ ] 2. React Router v7 + TanStack Start Auth.js Templates
+ [x] 2. React Router v7 + TanStack Start Auth.js Templates
 
   **What to do**:
   - Implement `packages/cli/templates/integrations/authjs/react-router/src/`:
@@ -332,14 +332,14 @@ Parallel Speedup: ~50% faster than sequential
   - Use `@auth/core` NOT `next-auth` for React Router (next-auth is Next.js specific)
 
   **Acceptance Criteria**:
-  - [ ] No `Credentials` provider in any auth.server.ts template
-  - [ ] Cookie config has `httpOnly`, `secure`, `sameSite` set correctly
-  - [ ] `grep -rn 'CLIENT_SECRET\s*=' templates/integrations/authjs/react-router` shows only `{{CISCO_CLIENT_SECRET}}`
-  - [ ] `grep -rn 'CLIENT_SECRET\s*=' templates/integrations/authjs/tanstack` shows only `{{CISCO_CLIENT_SECRET}}`
+  - [x] No `Credentials` provider in any auth.server.ts template
+  - [x] Cookie config has `httpOnly`, `secure`, `sameSite` set correctly
+  - [x] `grep -rn 'CLIENT_SECRET\s*=' templates/integrations/authjs/react-router` shows only `{{CISCO_CLIENT_SECRET}}`
+  - [x] `grep -rn 'CLIENT_SECRET\s*=' templates/integrations/authjs/tanstack` shows only `{{CISCO_CLIENT_SECRET}}`
 
 ---
 
- [ ] 3. React SPA + Vanilla JS/TS oidc-client-ts Templates
+ [x] 3. React SPA + Vanilla JS/TS oidc-client-ts Templates
 
   **What to do**:
   - Implement `packages/cli/templates/integrations/oidc-client-ts/react-spa/src/`:
@@ -359,13 +359,13 @@ Parallel Speedup: ~50% faster than sequential
   - Discovery URL via `{{CISCO_DISCOVERY_URL}}` placeholder only
 
   **Acceptance Criteria**:
-  - [ ] `grep -rn 'CLIENT_SECRET' templates/integrations/oidc-client-ts/` returns 0 results
-  - [ ] `UserManager` config includes `response_type: 'code'` and `automaticSilentRenew: true`
-  - [ ] `ProtectedRoute.tsx` handles loading state (no flash of unauthenticated content)
+  - [x] `grep -rn 'CLIENT_SECRET' templates/integrations/oidc-client-ts/` returns 0 results
+  - [x] `UserManager` config includes `response_type: 'code'` and `automaticSilentRenew: true`
+  - [x] `ProtectedRoute.tsx` handles loading state (no flash of unauthenticated content)
 
 ---
 
- [ ] 4. Dual Output Modes (utils/output.ts)
+ [x] 4. Dual Output Modes (utils/output.ts)
 
   **What to do**:
   - Create `packages/cli/src/utils/output.ts`:
@@ -385,14 +385,14 @@ Parallel Speedup: ~50% faster than sequential
   - Do NOT emit human text to stdout in JSON mode
 
   **Acceptance Criteria**:
-  - [ ] `echo '{}' | create-cisco-authkit install` auto-detects non-TTY → JSON mode
-  - [ ] `create-cisco-authkit install --json` explicitly enables JSON mode
-  - [ ] All `OutputEvent` objects are valid JSON (test with `| jq`)
-  - [ ] `bun x tsc --noEmit` passes on output.ts
+  - [x] `echo '{}' | create-cisco-authkit install` auto-detects non-TTY → JSON mode
+  - [x] `create-cisco-authkit install --json` explicitly enables JSON mode
+  - [x] All `OutputEvent` objects are valid JSON (test with `| jq`)
+  - [x] `bun x tsc --noEmit` passes on output.ts
 
 ---
 
- [ ] 5. Security-First Credential Handling
+ [x] 5. Security-First Credential Handling
 
   **What to do**:
   - Create `packages/cli/src/utils/redact.ts`:
@@ -414,14 +414,14 @@ Parallel Speedup: ~50% faster than sequential
   - Do NOT write `.env` — only `.env.local`
 
   **Acceptance Criteria**:
-  - [ ] `grep -rn 'p\.text.*SECRET' packages/cli/src/prompts.ts` returns 0 results
-  - [ ] Generated project always has `.env.local` in `.gitignore` after scaffolding
-  - [ ] `grep -rn 'console\.log.*SECRET' packages/cli/src/` returns 0 results
-  - [ ] `writeEnvLocal` unit test: writes correct file + verifies gitignore entry added
+  - [x] `grep -rn 'p\.text.*SECRET' packages/cli/src/prompts.ts` returns 0 results
+  - [x] Generated project always has `.env.local` in `.gitignore` after scaffolding
+  - [x] `grep -rn 'console\.log.*SECRET' packages/cli/src/` returns 0 results
+  - [x] `writeEnvLocal` unit test: writes correct file + verifies gitignore entry added
 
 ---
 
- [ ] 6. Scaffolder Updates (FrameworkConfig integration)
+ [x] 6. Scaffolder Updates (FrameworkConfig integration)
 
   **What to do**:
   - Update `packages/cli/src/scaffolder.ts`:
@@ -437,13 +437,13 @@ Parallel Speedup: ~50% faster than sequential
   - Do NOT add new `if (framework === ...)` branches — use config lookup exclusively
 
   **Acceptance Criteria**:
-  - [ ] `grep -r "framework === " packages/cli/src/scaffolder.ts` returns 0 results
-  - [ ] SvelteKit end-to-end still generates identical file structure as Phase 1
-  - [ ] `.env.local` generated (not `.env`) and appears in target `.gitignore`
+  - [x] `grep -r "framework === " packages/cli/src/scaffolder.ts` returns 0 results
+  - [x] SvelteKit end-to-end still generates identical file structure as Phase 1
+  - [x] `.env.local` generated (not `.env`) and appears in target `.gitignore`
 
 ---
 
- [ ] 7. Tests for Phase 2 Features
+ [x] 7. Tests for Phase 2 Features
 
   **What to do**:
   - Add `packages/cli/tests/framework-config.test.ts`:
@@ -467,13 +467,13 @@ Parallel Speedup: ~50% faster than sequential
     - Verify `.gitignore` contains `.env.local`
 
   **Acceptance Criteria**:
-  - [ ] `bun test` passes ≥120 tests, 0 fail
-  - [ ] New tests cover all 4 new frameworks in scaffolder suite
-  - [ ] Output mode + credential tests achieve ≥90% branch coverage of their modules
+  - [x] `bun test` passes ≥120 tests, 0 fail
+  - [x] New tests cover all 4 new frameworks in scaffolder suite
+  - [x] Output mode + credential tests achieve ≥90% branch coverage of their modules
 
 ---
 
- [ ] 8. E2E Smoke Test (All 6 Frameworks)
+ [x] 8. E2E Smoke Test (All 6 Frameworks)
 
   **What to do**:
   - Script: `packages/cli/tests/e2e-smoke.ts` — runnable with `bun packages/cli/tests/e2e-smoke.ts`
@@ -485,9 +485,9 @@ Parallel Speedup: ~50% faster than sequential
   - The script should print a summary table: framework | status | files generated | time
 
   **Acceptance Criteria**:
-  - [ ] Smoke test exits 0 for all 6 frameworks
-  - [ ] No unsubstituted `{{VAR}}` tokens in any generated file
-  - [ ] `.env.local` never contains literal `{{` characters
+  - [x] Smoke test exits 0 for all 6 frameworks
+  - [x] No unsubstituted `{{VAR}}` tokens in any generated file
+  - [x] `.env.local` never contains literal `{{` characters
 
 ---
 
