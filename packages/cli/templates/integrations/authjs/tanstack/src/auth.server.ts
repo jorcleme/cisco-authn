@@ -4,7 +4,7 @@ import type { Session } from '@auth/core/types';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { getSession as getAuthSession } from 'start-authjs';
-import { CiscoIdentity } from './cisco-provider.js';
+import { CiscoIdentity } from './lib/server/auth-flows/cisco-provider.js';
 
 export const authConfig: AuthConfig = {
   trustHost: true,

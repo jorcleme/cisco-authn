@@ -47,7 +47,7 @@ const FRAMEWORK_DEPS = [
   'vite',
 ];
 
-function buildProjectSnapshot(cwd: string): ProjectSnapshot {
+export function buildProjectSnapshot(cwd: string): ProjectSnapshot {
   const pkgPath = join(cwd, 'package.json');
   const packageJson = existsSync(pkgPath)
     ? JSON.parse(readFileSync(pkgPath, 'utf8')) as ProjectSnapshot['packageJson']

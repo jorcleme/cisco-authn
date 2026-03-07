@@ -189,6 +189,28 @@ describe('non-interactive install helpers', () => {
     expect(config.authFlow).toBe('auth-code-pkce');
     expect(config.credentials).toBeUndefined();
   });
+
+  test('model flag does not affect prompt-skipping validation', () => {
+    const result = validatePrefillFlags({
+      framework: 'nextjs',
+      audience: 'workforce',
+      provider: 'duo',
+      appType: 'web-app',
+      model: 'gpt-5.3-codex',
+    });
+
+    expect(result.isComplete).toBe(true);
+    expect(result.missing).toStrictEqual([]);
+    expect(
+      canSkipPrompts({
+        framework: 'nextjs',
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        model: 'gpt-5.3-codex',
+      }),
+    ).toBe(true);
+  });
 });
 
 describe('non-interactive install machine flow', () => {

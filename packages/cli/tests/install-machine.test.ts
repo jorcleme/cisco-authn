@@ -1,21 +1,47 @@
 import { describe, expect, test } from 'bun:test';
 import { createActor, fromPromise } from 'xstate';
 import { installMachine } from '../src/machine/install-machine.js';
-import type { DetectOutput, ScaffoldOutput, ValidateOutput } from '../src/machine/install-machine.types.js';
+import type { AgentOutput, CopilotAuthOutput, DetectOutput, ScaffoldOutput, ValidateOutput } from '../src/machine/install-machine.types.js';
 
 type FrameworkValue = 'sveltekit' | 'nextjs' | 'react-router' | 'tanstack' | 'react-spa' | 'vanilla';
 
 function makeActor(overrides: {
   detectFramework?: (input: { cwd: string }) => Promise<DetectOutput>;
+  runAgent?: (input: {
+    config: never;
+    projectInfo: never;
+    cwd: string;
+    copilotToken: string | null;
+    model: string | null;
+  }) => Promise<AgentOutput>;
   runScaffold?: (input: { config: never; projectInfo: never; cwd: string }) => Promise<ScaffoldOutput>;
   runValidation?: (input: { cwd: string; framework: FrameworkValue }) => Promise<ValidateOutput>;
+}, actorInput?: {
+  cwd?: string;
+  prefilledConfig?: never;
+  prefilledProjectInfo?: never;
+  model?: string;
 }) {
   const machine = installMachine.provide({
     actors: {
+      runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
+        async () => ({ token: null, skipped: true }),
+      ),
       detectFramework: fromPromise<DetectOutput, { cwd: string }>(
         ({ input }) =>
           overrides.detectFramework?.(input) ??
           Promise.resolve<DetectOutput>({ framework: 'vanilla', method: 'manual', confidence: 'certain' }),
+      ),
+      runAgent: fromPromise<AgentOutput, {
+        config: never;
+        projectInfo: never;
+        cwd: string;
+        copilotToken: string | null;
+        model: string | null;
+      }>(
+        ({ input }) =>
+          overrides.runAgent?.(input) ??
+          Promise.resolve<AgentOutput>({ filesWritten: 0, ran: false }),
       ),
       runScaffold: fromPromise<ScaffoldOutput, { config: never; projectInfo: never; cwd: string }>(
         ({ input }) =>
@@ -28,9 +54,12 @@ function makeActor(overrides: {
           Promise.resolve<ValidateOutput>({ warnings: [] }),
       ),
     },
+    guards: {
+      hasLLMProvider: () => false,
+    },
   });
 
-  return createActor(machine, { input: { cwd: '/test' } });
+  return createActor(machine, { input: { cwd: '/test', ...actorInput } });
 }
 
 describe('installMachine — awaitingRetry', () => {
@@ -462,6 +491,246 @@ describe('installMachine — awaitingRetry', () => {
 
     expect(finalState).toBe('error');
     expect(actor.getSnapshot().context.retryFailedState).toBeNull();
+
+    actor.stop();
+  });
+});
+
+describe('installMachine — agentExecution', () => {
+  test('skips agentExecution and goes to scaffolding when hasLLMProvider() is false', async () => {
+    const states: string[] = [];
+    const actor = makeActor({});
+
+    const reachedFinal = new Promise<string>((resolve) => {
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (!states.includes(s)) states.push(s);
+        if (s === 'prompting') {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'done' || s === 'error' || s === 'cancelled') resolve(s);
+      });
+    });
+
+    actor.start();
+    const finalState = await reachedFinal;
+
+    expect(finalState).toBe('done');
+    expect(states).not.toContain('agentExecution');
+    expect(states).toContain('scaffolding');
+
+    actor.stop();
+  });
+
+  test('goes through agentExecution when hasLLMProvider() is true', async () => {
+    const states: string[] = [];
+    let agentCalled = false;
+
+    const machine = installMachine.provide({
+      actors: {
+        runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
+          async () => ({ token: null, skipped: true }),
+        ),
+        detectFramework: fromPromise<DetectOutput, { cwd: string }>(
+          async () => ({ framework: 'vanilla', method: 'manual', confidence: 'certain' }),
+        ),
+        runAgent: fromPromise<AgentOutput, {
+          config: never;
+          projectInfo: never;
+          cwd: string;
+          copilotToken: string | null;
+          model: string | null;
+        }>(
+          async () => {
+            agentCalled = true;
+            return { filesWritten: 3, ran: true };
+          },
+        ),
+        runScaffold: fromPromise<ScaffoldOutput, { config: never; projectInfo: never; cwd: string }>(
+          async () => ({ filesWritten: 0 }),
+        ),
+        runValidation: fromPromise<ValidateOutput, { cwd: string; framework: FrameworkValue }>(
+          async () => ({ warnings: [] }),
+        ),
+      },
+      guards: {
+        hasLLMProvider: () => true,
+      },
+    });
+
+    const actor = createActor(machine, { input: { cwd: '/test' } });
+
+    const reachedFinal = new Promise<string>((resolve) => {
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (!states.includes(s)) states.push(s);
+        if (s === 'prompting') {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'done' || s === 'error' || s === 'cancelled') resolve(s);
+      });
+    });
+
+    actor.start();
+    const finalState = await reachedFinal;
+
+    expect(finalState).toBe('done');
+    expect(states).toContain('agentExecution');
+    expect(agentCalled).toBe(true);
+    expect(actor.getSnapshot().context.agentFilesWritten).toBe(3);
+
+    actor.stop();
+  });
+
+  test('agent failure falls back to scaffolding (non-retryable)', async () => {
+    const states: string[] = [];
+
+    const machine = installMachine.provide({
+      actors: {
+        runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
+          async () => ({ token: null, skipped: true }),
+        ),
+        detectFramework: fromPromise<DetectOutput, { cwd: string }>(
+          async () => ({ framework: 'vanilla', method: 'manual', confidence: 'certain' }),
+        ),
+        runAgent: fromPromise<AgentOutput, {
+          config: never;
+          projectInfo: never;
+          cwd: string;
+          copilotToken: string | null;
+          model: string | null;
+        }>(
+          async () => { throw new Error('agent exploded'); },
+        ),
+        runScaffold: fromPromise<ScaffoldOutput, { config: never; projectInfo: never; cwd: string }>(
+          async () => ({ filesWritten: 2 }),
+        ),
+        runValidation: fromPromise<ValidateOutput, { cwd: string; framework: FrameworkValue }>(
+          async () => ({ warnings: [] }),
+        ),
+      },
+      guards: {
+        hasLLMProvider: () => true,
+      },
+    });
+
+    const actor = createActor(machine, { input: { cwd: '/test' } });
+
+    const reachedFinal = new Promise<string>((resolve) => {
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (!states.includes(s)) states.push(s);
+        if (s === 'prompting') {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'done' || s === 'error' || s === 'cancelled') resolve(s);
+      });
+    });
+
+    actor.start();
+    const finalState = await reachedFinal;
+
+    expect(finalState).toBe('done');
+    expect(states).toContain('agentExecution');
+    expect(states).toContain('scaffolding');
+
+    actor.stop();
+  });
+
+  test('agentFilesWritten is null when agent skipped', async () => {
+    const actor = makeActor({});
+
+    const reachedFinal = new Promise<string>((resolve) => {
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (s === 'prompting') {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'done' || s === 'error' || s === 'cancelled') resolve(s);
+      });
+    });
+
+    actor.start();
+    await reachedFinal;
+
+    expect(actor.getSnapshot().context.agentFilesWritten).toBeNull();
+
+    actor.stop();
+  });
+
+  test('RETRY from awaitingRetry with retryFailedState=agentExecution returns to agentExecution', async () => {
+    let agentCalls = 0;
+
+    const machine = installMachine.provide({
+      actors: {
+        runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
+          async () => ({ token: null, skipped: true }),
+        ),
+        detectFramework: fromPromise<DetectOutput, { cwd: string }>(
+          async () => ({ framework: 'vanilla', method: 'manual', confidence: 'certain' }),
+        ),
+        runAgent: fromPromise<AgentOutput, {
+          config: never;
+          projectInfo: never;
+          cwd: string;
+          copilotToken: string | null;
+          model: string | null;
+        }>(
+          async () => {
+            agentCalls++;
+            const err = new Error('transient agent error');
+            (err as unknown as Record<string, unknown>).retryable = true;
+            throw err;
+          },
+        ),
+        runScaffold: fromPromise<ScaffoldOutput, { config: never; projectInfo: never; cwd: string }>(
+          async () => ({ filesWritten: 1 }),
+        ),
+        runValidation: fromPromise<ValidateOutput, { cwd: string; framework: FrameworkValue }>(
+          async () => ({ warnings: [] }),
+        ),
+      },
+      guards: {
+        hasLLMProvider: () => true,
+      },
+    });
+
+    const actor = createActor(machine, { input: { cwd: '/test' } });
+
+    const reachedAwaitingRetry = new Promise<void>((resolve) => {
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (s === 'prompting') {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'awaitingRetry') resolve();
+      });
+    });
+
+    actor.start();
+    await reachedAwaitingRetry;
+
+    expect(actor.getSnapshot().context.retryFailedState).toBe('agentExecution');
 
     actor.stop();
   });

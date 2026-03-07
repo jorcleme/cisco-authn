@@ -1,9 +1,77 @@
 import * as p from '@clack/prompts';
 import { detectFramework, detectSrcDir, detectPackageManager } from './detect.js';
-import { detectFrameworkWithAI } from './detect-agent.js';
 import { deriveAuthFlow } from './types.js';
-import { getFrameworkConfig, getFrameworkSelectOptions } from './lib/framework-config.js';
-import type { AuthConfig, DuoEnvironment, Framework, GrantType, ProjectInfo, RedirectUris, SamlConfig, SamlNameIdFormat, SamlAppUsername } from './types.js';
+import { getFrameworkSelectOptions } from './lib/framework-config.js';
+import type {
+  AuthConfig,
+  DuoEnvironment,
+  Framework,
+  GrantType,
+  OidcClaimMapping,
+  OidcScope,
+  ProjectInfo,
+  RedirectUris,
+  SamlConfig,
+  SamlNameIdFormat,
+  SamlAppUsername,
+} from './types.js';
+import { DEFAULT_OIDC_CLAIM_MAPPING, DEFAULT_OIDC_SCOPES } from './types.js';
+
+const SELF_SERVICE_TOOL_URL = 'https://myid-sso.cisco.com/';
+
+function hasScope(value: unknown, scope: OidcScope): boolean {
+  return Array.isArray(value) && value.some((entry) => entry === scope);
+}
+
+function normalizeOidcScopes(value: unknown): OidcScope[] {
+  if (!Array.isArray(value)) return [...DEFAULT_OIDC_SCOPES];
+
+  const validScopes: OidcScope[] = [];
+  for (const scope of value) {
+    if (scope === 'openid' || scope === 'profile' || scope === 'email' || scope === 'groups') {
+      validScopes.push(scope);
+    }
+  }
+
+  if (validScopes.length === 0) return [...DEFAULT_OIDC_SCOPES];
+
+  const uniqueScopes = [...new Set(validScopes)];
+  return uniqueScopes;
+}
+
+async function confirmSelfServiceAppSetup(): Promise<void> {
+  p.note(
+    `Before continuing, make sure you created your Auth Server App in the Self-Service Tool:\n${SELF_SERVICE_TOOL_URL}`,
+    'Prerequisite',
+  );
+
+  const hasApp = await p.confirm({
+    message: 'Have you already created your Auth Server App in the Self-Service Tool?',
+    initialValue: true,
+  });
+
+  if (p.isCancel(hasApp)) {
+    p.cancel('Setup cancelled.');
+    process.exit(0);
+  }
+
+  if (hasApp) return;
+
+  p.note(
+    `Create the app first at ${SELF_SERVICE_TOOL_URL}, then rerun this command so your CLIENT_ID and CLIENT_SECRET map cleanly into the generated files.`,
+    'Action needed',
+  );
+
+  const continueAnyway = await p.confirm({
+    message: 'Continue anyway?',
+    initialValue: false,
+  });
+
+  if (!continueAnyway || p.isCancel(continueAnyway)) {
+    p.cancel('Setup cancelled. Create the app first, then rerun install.');
+    process.exit(0);
+  }
+}
 
 export async function collectAuthConfig(
   cwd: string,
@@ -12,7 +80,6 @@ export async function collectAuthConfig(
   let framework: Framework;
 
   if (detected?.confidence === 'certain') {
-    // High-confidence code detection — just confirm with user
     p.log.info(`Detected framework: ${detected.framework}`);
     const confirmed = await p.confirm({
       message: `Add Cisco auth to this ${detected.framework} project?`,
@@ -25,19 +92,8 @@ export async function collectAuthConfig(
     framework = detected.framework;
 
   } else if (detected?.confidence === 'likely' || detected?.confidence === 'ambiguous') {
-    // Low-confidence detection — try AI to resolve, then ask user
-    let aiResult = null;
-    if (process.env.ANTHROPIC_API_KEY) {
-      const spinner = p.spinner();
-      spinner.start('Analyzing project structure...');
-      aiResult = await detectFrameworkWithAI(cwd);
-      spinner.stop(aiResult ? `AI identified: ${aiResult.framework}` : 'Analysis complete');
-    }
-
-    const suggestion = aiResult?.framework ?? detected.framework;
-    const hint = aiResult
-      ? `AI: ${aiResult.reasoning}`
-      : `Signal: ${detected.signal}`;
+    const suggestion = detected.framework;
+    const hint = `Signal: ${detected.signal}`;
 
     p.log.info(`Framework suggestion: ${suggestion}`);
     if (hint) p.log.message(hint);
@@ -54,7 +110,6 @@ export async function collectAuthConfig(
     if (confirmed) {
       framework = suggestion;
     } else {
-      // User rejected suggestion — fall through to manual selection
       const selected = await p.select({
         message: 'Which framework is this project using?',
         options: getFrameworkSelectOptions(),
@@ -78,6 +133,8 @@ export async function collectAuthConfig(
     }
     framework = selected as Framework;
   }
+
+  await confirmSelfServiceAppSetup();
 
   const srcDir = detectSrcDir(cwd, framework);
   const packageManager = detectPackageManager(cwd);
@@ -186,6 +243,150 @@ export async function collectAuthConfig(
               hint: 'sso-dbbfec7f.sso.duosecurity.com — myid-sso.cisco.com prod apps',
             },
           ],
+        });
+      },
+
+      oidcScopes: ({ results }) => {
+        const isOidc = results.appType !== 'api' && results.integration !== 'saml';
+        if (!isOidc) return Promise.resolve(undefined);
+
+        return p.multiselect<OidcScope>({
+          message: 'Which OIDC scopes did you configure in Self-Service Tool?',
+          options: [
+            { value: 'openid', label: 'openid', hint: 'Required for OIDC' },
+            { value: 'profile', label: 'profile', hint: 'Name/profile attributes' },
+            { value: 'email', label: 'email', hint: 'Email claim' },
+            { value: 'groups', label: 'groups', hint: 'Group membership claim' },
+          ],
+          initialValues: DEFAULT_OIDC_SCOPES,
+          required: true,
+        });
+      },
+
+      customizeOidcClaims: ({ results }) => {
+        const isOidc = results.appType !== 'api' && results.integration !== 'saml';
+        if (!isOidc) return Promise.resolve(undefined);
+
+        return p.confirm({
+          message: 'Did you customize claim/attribute names in Self-Service Tool?',
+          initialValue: false,
+        });
+      },
+
+      firstNameClaim: ({ results }) => {
+        const shouldAsk = results.customizeOidcClaims && hasScope(results.oidcScopes, 'profile');
+        if (!shouldAsk) return Promise.resolve(undefined);
+        return p.text({
+          message: 'First Name claim key:',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.firstNameClaim,
+          initialValue: DEFAULT_OIDC_CLAIM_MAPPING.firstNameClaim,
+        });
+      },
+
+      fullNameClaim: ({ results }) => {
+        const shouldAsk = results.customizeOidcClaims && hasScope(results.oidcScopes, 'profile');
+        if (!shouldAsk) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Full Name claim key:',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.fullNameClaim,
+          initialValue: DEFAULT_OIDC_CLAIM_MAPPING.fullNameClaim,
+        });
+      },
+
+      lastNameClaim: ({ results }) => {
+        const shouldAsk = results.customizeOidcClaims && hasScope(results.oidcScopes, 'profile');
+        if (!shouldAsk) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Last Name claim key:',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.lastNameClaim,
+          initialValue: DEFAULT_OIDC_CLAIM_MAPPING.lastNameClaim,
+        });
+      },
+
+      userNameClaim: ({ results }) => {
+        const shouldAsk = results.customizeOidcClaims && hasScope(results.oidcScopes, 'profile');
+        if (!shouldAsk) return Promise.resolve(undefined);
+        return p.text({
+          message: 'User Name claim key:',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.userNameClaim,
+          initialValue: DEFAULT_OIDC_CLAIM_MAPPING.userNameClaim,
+        });
+      },
+
+      emailClaim: ({ results }) => {
+        const shouldAsk = results.customizeOidcClaims && hasScope(results.oidcScopes, 'email');
+        if (!shouldAsk) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Email claim key:',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.emailClaim,
+          initialValue: DEFAULT_OIDC_CLAIM_MAPPING.emailClaim,
+        });
+      },
+
+      displayNameClaim: ({ results }) => {
+        if (!results.customizeOidcClaims) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Display Name claim key (optional):',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.displayNameClaim,
+        });
+      },
+
+      memberOfClaim: ({ results }) => {
+        if (!results.customizeOidcClaims) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Member Of claim key (optional):',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.memberOfClaim,
+        });
+      },
+
+      companyClaim: ({ results }) => {
+        if (!results.customizeOidcClaims) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Company claim key (optional):',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.companyClaim,
+        });
+      },
+
+      telephoneNumberClaim: ({ results }) => {
+        if (!results.customizeOidcClaims) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Telephone Number claim key (optional):',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.telephoneNumberClaim,
+        });
+      },
+
+      managerClaim: ({ results }) => {
+        if (!results.customizeOidcClaims) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Manager claim key (optional):',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.managerClaim,
+        });
+      },
+
+      titleClaim: ({ results }) => {
+        if (!results.customizeOidcClaims) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Title claim key (optional):',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.titleClaim,
+        });
+      },
+
+      groupsClaim: ({ results }) => {
+        const shouldAsk = results.customizeOidcClaims && hasScope(results.oidcScopes, 'groups');
+        if (!shouldAsk) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Groups claim key:',
+          placeholder: DEFAULT_OIDC_CLAIM_MAPPING.groupsClaim,
+          initialValue: DEFAULT_OIDC_CLAIM_MAPPING.groupsClaim,
+        });
+      },
+
+      groupsFilter: ({ results }) => {
+        const shouldAsk = results.customizeOidcClaims && hasScope(results.oidcScopes, 'groups');
+        if (!shouldAsk) return Promise.resolve(undefined);
+        return p.text({
+          message: 'Group filter (optional substring match, leave blank for all groups):',
+          placeholder: 'engineering',
         });
       },
 
@@ -429,6 +630,61 @@ export async function collectAuthConfig(
         loginRedirectUris,
         ...(logoutRedirectUris.length > 0 ? { logoutRedirectUris } : {}),
         ...(rawInitiate ? { initiateLoginUri: rawInitiate } : {}),
+      };
+    })(),
+    oidcClaimMapping: ((): OidcClaimMapping | undefined => {
+      const isOidc = answers.appType !== 'api' && answers.integration !== 'saml';
+      if (!isOidc) return undefined;
+
+      const scopes = normalizeOidcScopes(answers.oidcScopes);
+      const useCustomMapping = Boolean(answers.customizeOidcClaims);
+
+      const pick = (
+        value: unknown,
+        fallback: string,
+      ): string => {
+        const normalized = String(value ?? '').trim();
+        return normalized || fallback;
+      };
+
+      const optionalPick = (value: unknown): string | undefined => {
+        const normalized = String(value ?? '').trim();
+        return normalized || undefined;
+      };
+
+      if (!useCustomMapping) {
+        return {
+          scopes,
+          firstNameClaim: DEFAULT_OIDC_CLAIM_MAPPING.firstNameClaim,
+          fullNameClaim: DEFAULT_OIDC_CLAIM_MAPPING.fullNameClaim,
+          lastNameClaim: DEFAULT_OIDC_CLAIM_MAPPING.lastNameClaim,
+          userNameClaim: DEFAULT_OIDC_CLAIM_MAPPING.userNameClaim,
+          emailClaim: DEFAULT_OIDC_CLAIM_MAPPING.emailClaim,
+          displayNameClaim: DEFAULT_OIDC_CLAIM_MAPPING.displayNameClaim,
+          memberOfClaim: DEFAULT_OIDC_CLAIM_MAPPING.memberOfClaim,
+          companyClaim: DEFAULT_OIDC_CLAIM_MAPPING.companyClaim,
+          telephoneNumberClaim: DEFAULT_OIDC_CLAIM_MAPPING.telephoneNumberClaim,
+          managerClaim: DEFAULT_OIDC_CLAIM_MAPPING.managerClaim,
+          titleClaim: DEFAULT_OIDC_CLAIM_MAPPING.titleClaim,
+          groupsClaim: DEFAULT_OIDC_CLAIM_MAPPING.groupsClaim,
+        };
+      }
+
+      return {
+        scopes,
+        firstNameClaim: pick(answers.firstNameClaim, DEFAULT_OIDC_CLAIM_MAPPING.firstNameClaim),
+        fullNameClaim: pick(answers.fullNameClaim, DEFAULT_OIDC_CLAIM_MAPPING.fullNameClaim),
+        lastNameClaim: pick(answers.lastNameClaim, DEFAULT_OIDC_CLAIM_MAPPING.lastNameClaim),
+        userNameClaim: pick(answers.userNameClaim, DEFAULT_OIDC_CLAIM_MAPPING.userNameClaim),
+        emailClaim: pick(answers.emailClaim, DEFAULT_OIDC_CLAIM_MAPPING.emailClaim),
+        displayNameClaim: optionalPick(answers.displayNameClaim) ?? DEFAULT_OIDC_CLAIM_MAPPING.displayNameClaim,
+        memberOfClaim: optionalPick(answers.memberOfClaim) ?? DEFAULT_OIDC_CLAIM_MAPPING.memberOfClaim,
+        companyClaim: optionalPick(answers.companyClaim) ?? DEFAULT_OIDC_CLAIM_MAPPING.companyClaim,
+        telephoneNumberClaim: optionalPick(answers.telephoneNumberClaim) ?? DEFAULT_OIDC_CLAIM_MAPPING.telephoneNumberClaim,
+        managerClaim: optionalPick(answers.managerClaim) ?? DEFAULT_OIDC_CLAIM_MAPPING.managerClaim,
+        titleClaim: optionalPick(answers.titleClaim) ?? DEFAULT_OIDC_CLAIM_MAPPING.titleClaim,
+        groupsClaim: pick(answers.groupsClaim, DEFAULT_OIDC_CLAIM_MAPPING.groupsClaim),
+        groupsFilter: optionalPick(answers.groupsFilter),
       };
     })(),
     samlConfig: ((): SamlConfig | undefined => {

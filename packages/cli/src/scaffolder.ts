@@ -16,6 +16,113 @@ const NPMRC_BLOCK_LINES = [
   '//repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true',
 ];
 
+const RUNTIME_DEPENDENCY_VERSIONS = {
+  '@auth/core': '^0.34.3',
+  '@auth/sveltekit': '^1.11.1',
+  '@node-saml/node-saml': '^5.1.0',
+  'next-auth': '^4.24.13',
+  'oidc-client-ts': '^3.4.1',
+  'start-authjs': '^1.0.2',
+} as const;
+
+type JsonRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is JsonRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function toStringMap(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const result: Record<string, string> = {};
+  for (const [key, dependencyVersion] of Object.entries(value)) {
+    if (typeof dependencyVersion === 'string') {
+      result[key] = dependencyVersion;
+    }
+  }
+  return result;
+}
+
+function sortDeps(deps: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(deps).sort(([left], [right]) => left.localeCompare(right)),
+  );
+}
+
+function getRequiredDependencies(config: AuthConfig): Record<string, string> {
+  const integrationKey = deriveIntegrationKey(config);
+
+  if (integrationKey === 'client-credentials-raw') {
+    return {};
+  }
+
+  if (integrationKey === 'oidc-client-ts') {
+    return {
+      'oidc-client-ts': RUNTIME_DEPENDENCY_VERSIONS['oidc-client-ts'],
+    };
+  }
+
+  if (integrationKey === 'node-saml') {
+    return {
+      '@node-saml/node-saml': RUNTIME_DEPENDENCY_VERSIONS['@node-saml/node-saml'],
+    };
+  }
+
+  const deps: Record<string, string> = {
+    '@auth/core': RUNTIME_DEPENDENCY_VERSIONS['@auth/core'],
+  };
+
+  if (config.framework === 'nextjs') {
+    deps['next-auth'] = RUNTIME_DEPENDENCY_VERSIONS['next-auth'];
+  }
+
+  if (config.framework === 'sveltekit') {
+    deps['@auth/sveltekit'] = RUNTIME_DEPENDENCY_VERSIONS['@auth/sveltekit'];
+  }
+
+  if (config.framework === 'tanstack') {
+    deps['start-authjs'] = RUNTIME_DEPENDENCY_VERSIONS['start-authjs'];
+  }
+
+  return deps;
+}
+
+function ensurePackageDependencies(dir: string, config: AuthConfig): void {
+  const packageJsonPath = join(dir, 'package.json');
+  if (!existsSync(packageJsonPath)) return;
+
+  const raw = readFileSafe(packageJsonPath);
+  if (!raw.trim()) return;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return;
+  }
+
+  if (!isRecord(parsed)) return;
+
+  const requiredDependencies = getRequiredDependencies(config);
+  if (Object.keys(requiredDependencies).length === 0) return;
+
+  const existingDependencies = toStringMap(parsed.dependencies);
+  const existingDevDependencies = toStringMap(parsed.devDependencies);
+
+  let changed = false;
+  for (const [dependencyName, dependencyVersion] of Object.entries(requiredDependencies)) {
+    if (dependencyName in existingDependencies || dependencyName in existingDevDependencies) {
+      continue;
+    }
+    existingDependencies[dependencyName] = dependencyVersion;
+    changed = true;
+  }
+
+  if (!changed) return;
+
+  parsed.dependencies = sortDeps(existingDependencies);
+  writeFileSync(packageJsonPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+}
+
 function ensureNpmrc(dir: string): void {
   const npmrcPath = join(dir, '.npmrc');
   const block = NPMRC_BLOCK_LINES.join('\n') + '\n';
@@ -144,6 +251,7 @@ export async function scaffold(options: ScaffoldOptions, destDir = process.cwd()
     copyTemplateDir(paths.integrationSharedDir, authFlowsDestDir, vars, overwrite);
   }
 
+  ensurePackageDependencies(absDestDir, config);
   generateEnvLocal(config, absDestDir, vars);
   ensureNpmrc(absDestDir);
   ensureGitignore(absDestDir, ['.env.local', '.npmrc']);

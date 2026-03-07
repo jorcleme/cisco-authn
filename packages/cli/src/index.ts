@@ -42,6 +42,10 @@ const installBuilder = (commandYargs: any) =>
       choices: ['non-prod', 'prod'],
       describe: 'Duo environment',
     })
+    .option('model', {
+      type: 'string',
+      describe: 'LLM model override for auth agent (e.g. gpt-5.3-codex, gpt-4o)',
+    })
     .option('yes', {
       alias: 'y',
       type: 'boolean',
@@ -59,6 +63,7 @@ interface InstallArgv {
   provider?: Provider;
   appType?: AppType;
   duoEnv?: DuoEnvironment;
+  model?: string;
   yes?: boolean;
 }
 
@@ -94,6 +99,7 @@ async function main() {
           provider: parsed.provider,
           appType: parsed.appType,
           duoEnvironment: parsed.duoEnv,
+          model: parsed.model,
           yes: Boolean(parsed.yes),
         });
       },
@@ -116,6 +122,7 @@ async function main() {
           provider: parsed.provider,
           appType: parsed.appType,
           duoEnvironment: parsed.duoEnv,
+          model: parsed.model,
           yes: Boolean(parsed.yes),
         });
       },

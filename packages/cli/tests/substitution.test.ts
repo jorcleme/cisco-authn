@@ -365,7 +365,7 @@ describe('substitution.ts', () => {
           provider: 'non-workforce',
           appType: 'api',
           authFlow: 'client-credentials',
-          framework: 'ts-lib',
+          framework: 'vanilla',
           credentials: {
             clientId: 'nw-client-id',
             clientSecret: 'nw-client-secret',
@@ -380,7 +380,7 @@ describe('substitution.ts', () => {
         expect(vars.AUDIENCE_LABEL).toBe('Non-Workforce');
         expect(vars.PROVIDER_LABEL).toBe('Non-Workforce');
         expect(vars.FLOW_LABEL).toBe('client-credentials');
-        expect(vars.FRAMEWORK_LABEL).toBe('ts-lib');
+        expect(vars.FRAMEWORK_LABEL).toBe('vanilla');
       });
     });
 
@@ -461,7 +461,7 @@ describe('substitution.ts', () => {
           provider: 'non-workforce',
           appType: 'api',
           authFlow: 'client-credentials',
-          framework: 'ts-lib',
+          framework: 'vanilla',
         };
 
         const vars = buildTemplateVars(config, '/projects/test-app');
@@ -484,7 +484,7 @@ describe('substitution.ts', () => {
 
     describe('frameworks and auth flows', () => {
       test('handles all supported frameworks', () => {
-        const frameworks: Array<AuthConfig['framework']> = ['sveltekit', 'nextjs', 'nuxt', 'python', 'ts-lib'];
+        const frameworks: Array<AuthConfig['framework']> = ['sveltekit', 'nextjs', 'react-router', 'tanstack', 'react-spa', 'vanilla'];
 
         frameworks.forEach((framework) => {
           const config: AuthConfig = {
@@ -553,7 +553,7 @@ describe('substitution.ts', () => {
           provider: 'non-workforce',
           appType: 'native',
           authFlow: 'auth-code-pkce',
-          framework: 'ts-lib',
+          framework: 'vanilla',
           grantTypes: ['authorization_code_pkce'],
           redirectUris: {
             loginRedirectUris: ['myapp://callback'],
@@ -573,7 +573,7 @@ describe('substitution.ts', () => {
           provider: 'non-workforce',
           appType: 'native',
           authFlow: 'auth-code-pkce',
-          framework: 'ts-lib',
+          framework: 'vanilla',
           grantTypes: ['authorization_code_pkce', 'refresh_token'],
           redirectUris: {
             loginRedirectUris: ['myapp://callback', 'https://localhost:3000/auth/callback'],
@@ -591,7 +591,7 @@ describe('substitution.ts', () => {
           provider: 'non-workforce',
           appType: 'native',
           authFlow: 'auth-code-pkce',
-          framework: 'ts-lib',
+          framework: 'vanilla',
           grantTypes: ['authorization_code_pkce', 'device_authorization', 'refresh_token'],
           redirectUris: {
             loginRedirectUris: ['myapp://callback'],
@@ -611,7 +611,7 @@ describe('substitution.ts', () => {
           provider: 'non-workforce',
           appType: 'native',
           authFlow: 'auth-code-pkce',
-          framework: 'ts-lib',
+          framework: 'vanilla',
           grantTypes: ['authorization_code_pkce'],
           redirectUris: {
             loginRedirectUris: ['myapp://callback'],
@@ -730,6 +730,70 @@ describe('substitution.ts', () => {
         expect(vars.CISCO_SAML_SLO_URL).toBe('');
         expect(vars.CISCO_SAML_NAME_ID_FORMAT).toBe('');
         expect(vars.CISCO_SAML_APP_USERNAME).toBe('');
+      });
+
+      test('uses default OIDC claim mapping values when mapping is not provided', () => {
+        const config: AuthConfig = {
+          audience: 'workforce',
+          provider: 'duo',
+          appType: 'web-app',
+          integration: 'openid',
+          authFlow: 'auth-code-server',
+          framework: 'nextjs',
+          duoEnvironment: 'non-prod',
+        };
+
+        const vars = buildTemplateVars(config, '/projects/oidc-defaults-app');
+        expect(vars.CISCO_OIDC_SCOPE).toBe('openid profile email');
+        expect(vars.CISCO_OIDC_CLAIM_FIRST_NAME).toBe('given_name');
+        expect(vars.CISCO_OIDC_CLAIM_FULL_NAME).toBe('name');
+        expect(vars.CISCO_OIDC_CLAIM_LAST_NAME).toBe('family_name');
+        expect(vars.CISCO_OIDC_CLAIM_USER_NAME).toBe('preferred_username');
+        expect(vars.CISCO_OIDC_CLAIM_EMAIL).toBe('email');
+        expect(vars.CISCO_OIDC_CLAIM_GROUPS).toBe('groups');
+        expect(vars.CISCO_OIDC_GROUPS_FILTER).toBe('');
+      });
+
+      test('uses custom OIDC claim mapping values when provided', () => {
+        const config: AuthConfig = {
+          audience: 'workforce',
+          provider: 'duo',
+          appType: 'web-app',
+          integration: 'openid',
+          authFlow: 'auth-code-server',
+          framework: 'nextjs',
+          duoEnvironment: 'non-prod',
+          oidcClaimMapping: {
+            scopes: ['openid', 'profile', 'email', 'groups'],
+            firstNameClaim: 'first_name',
+            fullNameClaim: 'full_name',
+            lastNameClaim: 'last_name',
+            userNameClaim: 'user_name',
+            emailClaim: 'mail',
+            displayNameClaim: 'display_name',
+            memberOfClaim: 'member_of',
+            companyClaim: 'company_name',
+            telephoneNumberClaim: 'phone',
+            managerClaim: 'manager_name',
+            titleClaim: 'job_title',
+            groupsClaim: 'group_list',
+            groupsFilter: 'eng-',
+          },
+        };
+
+        const vars = buildTemplateVars(config, '/projects/oidc-custom-app');
+        expect(vars.CISCO_OIDC_SCOPE).toBe('openid profile email groups');
+        expect(vars.CISCO_OIDC_CLAIM_FIRST_NAME).toBe('first_name');
+        expect(vars.CISCO_OIDC_CLAIM_FULL_NAME).toBe('full_name');
+        expect(vars.CISCO_OIDC_CLAIM_LAST_NAME).toBe('last_name');
+        expect(vars.CISCO_OIDC_CLAIM_USER_NAME).toBe('user_name');
+        expect(vars.CISCO_OIDC_CLAIM_EMAIL).toBe('mail');
+        expect(vars.CISCO_OIDC_CLAIM_COMPANY).toBe('company_name');
+        expect(vars.CISCO_OIDC_CLAIM_TELEPHONE_NUMBER).toBe('phone');
+        expect(vars.CISCO_OIDC_CLAIM_MANAGER).toBe('manager_name');
+        expect(vars.CISCO_OIDC_CLAIM_TITLE).toBe('job_title');
+        expect(vars.CISCO_OIDC_CLAIM_GROUPS).toBe('group_list');
+        expect(vars.CISCO_OIDC_GROUPS_FILTER).toBe('eng-');
       });
     });
 

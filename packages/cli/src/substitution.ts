@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import type { AuthConfig, TemplateVars } from './types.js';
-import { CISCO_ENDPOINTS, DUO_BASE_URLS, buildDuoDiscoveryUrl } from './types.js';
+import {
+  CISCO_ENDPOINTS,
+  DUO_BASE_URLS,
+  buildDuoDiscoveryUrl,
+  DEFAULT_OIDC_CLAIM_MAPPING,
+  DEFAULT_OIDC_SCOPES,
+} from './types.js';
 
 export function substituteVars(template: string, vars: TemplateVars): string {
   const tokens = [...template.matchAll(/\{\{([A-Z_]+)\}\}/g)].map(m => m[1]);
@@ -36,8 +42,6 @@ export function buildTemplateVars(config: AuthConfig, cwd: string): TemplateVars
   }
 
   // Resolve primary callback path and the full redirect URIs list.
-  // For native apps, loginRedirectUris is user-supplied (required by myid-sso).
-  // For every other app type, we default to '/auth/callback'.
   const loginRedirectUris: string[] =
     config.redirectUris?.loginRedirectUris ?? ['/auth/callback'];
   const primaryCallbackPath = loginRedirectUris[0];
@@ -45,6 +49,8 @@ export function buildTemplateVars(config: AuthConfig, cwd: string): TemplateVars
   const logoutRedirectUris: string[] = config.redirectUris?.logoutRedirectUris ?? [];
   const initiateLoginUri: string = config.redirectUris?.initiateLoginUri ?? '';
   const saml = config.samlConfig;
+  const oidcClaimMapping = config.oidcClaimMapping;
+  const oidcScope = oidcClaimMapping?.scopes?.join(' ') ?? DEFAULT_OIDC_SCOPES.join(' ');
   return {
     PROJECT_NAME: basename(cwd),
     CISCO_CLIENT_ID: config.credentials?.clientId ?? 'your-client-id',
@@ -52,6 +58,20 @@ export function buildTemplateVars(config: AuthConfig, cwd: string): TemplateVars
     CISCO_DISCOVERY_URL: discoveryUrl,
     CISCO_CALLBACK_PATH: primaryCallbackPath,
     CISCO_LOGOUT_PATH: '/auth/logout',
+    CISCO_OIDC_SCOPE: oidcScope,
+    CISCO_OIDC_CLAIM_FIRST_NAME: oidcClaimMapping?.firstNameClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.firstNameClaim,
+    CISCO_OIDC_CLAIM_FULL_NAME: oidcClaimMapping?.fullNameClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.fullNameClaim,
+    CISCO_OIDC_CLAIM_LAST_NAME: oidcClaimMapping?.lastNameClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.lastNameClaim,
+    CISCO_OIDC_CLAIM_USER_NAME: oidcClaimMapping?.userNameClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.userNameClaim,
+    CISCO_OIDC_CLAIM_EMAIL: oidcClaimMapping?.emailClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.emailClaim,
+    CISCO_OIDC_CLAIM_DISPLAY_NAME: oidcClaimMapping?.displayNameClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.displayNameClaim,
+    CISCO_OIDC_CLAIM_MEMBER_OF: oidcClaimMapping?.memberOfClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.memberOfClaim,
+    CISCO_OIDC_CLAIM_COMPANY: oidcClaimMapping?.companyClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.companyClaim,
+    CISCO_OIDC_CLAIM_TELEPHONE_NUMBER: oidcClaimMapping?.telephoneNumberClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.telephoneNumberClaim,
+    CISCO_OIDC_CLAIM_MANAGER: oidcClaimMapping?.managerClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.managerClaim,
+    CISCO_OIDC_CLAIM_TITLE: oidcClaimMapping?.titleClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.titleClaim,
+    CISCO_OIDC_CLAIM_GROUPS: oidcClaimMapping?.groupsClaim ?? DEFAULT_OIDC_CLAIM_MAPPING.groupsClaim,
+    CISCO_OIDC_GROUPS_FILTER: oidcClaimMapping?.groupsFilter ?? '',
     CISCO_REDIRECT_URIS: loginRedirectUris.join(','),
     CISCO_LOGOUT_REDIRECT_URIS: logoutRedirectUris.join(','),
     CISCO_INITIATE_LOGIN_URI: initiateLoginUri,

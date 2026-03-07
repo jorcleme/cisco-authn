@@ -3,6 +3,65 @@
 // Used by all SSR frameworks (SvelteKit, Next.js, React Router, TanStack Start)
 import type { OIDCConfig } from '@auth/core/providers';
 
+declare const process: {
+  env: Record<string, string | undefined>;
+};
+
+const OIDC_SCOPE = '{{CISCO_OIDC_SCOPE}}';
+const FIRST_NAME_CLAIM = '{{CISCO_OIDC_CLAIM_FIRST_NAME}}';
+const FULL_NAME_CLAIM = '{{CISCO_OIDC_CLAIM_FULL_NAME}}';
+const LAST_NAME_CLAIM = '{{CISCO_OIDC_CLAIM_LAST_NAME}}';
+const USER_NAME_CLAIM = '{{CISCO_OIDC_CLAIM_USER_NAME}}';
+const EMAIL_CLAIM = '{{CISCO_OIDC_CLAIM_EMAIL}}';
+const DISPLAY_NAME_CLAIM = '{{CISCO_OIDC_CLAIM_DISPLAY_NAME}}';
+const MEMBER_OF_CLAIM = '{{CISCO_OIDC_CLAIM_MEMBER_OF}}';
+const COMPANY_CLAIM = '{{CISCO_OIDC_CLAIM_COMPANY}}';
+const TELEPHONE_NUMBER_CLAIM = '{{CISCO_OIDC_CLAIM_TELEPHONE_NUMBER}}';
+const MANAGER_CLAIM = '{{CISCO_OIDC_CLAIM_MANAGER}}';
+const TITLE_CLAIM = '{{CISCO_OIDC_CLAIM_TITLE}}';
+const GROUPS_CLAIM = '{{CISCO_OIDC_CLAIM_GROUPS}}';
+const GROUPS_FILTER = '{{CISCO_OIDC_GROUPS_FILTER}}';
+
+type JsonRecord = Record<string, unknown>;
+
+function asNonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function getClaimString(profile: JsonRecord, claimName: string): string | undefined {
+  return asNonEmptyString(profile[claimName]);
+}
+
+function getClaimStringArray(profile: JsonRecord, claimName: string): string[] {
+  const value = profile[claimName];
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => (typeof entry === 'string' ? entry.trim() : ''))
+      .filter((entry) => entry.length > 0);
+  }
+
+  const single = asNonEmptyString(value);
+  if (!single) return [];
+
+  if (single.includes(',')) {
+    return single
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+  }
+
+  return [single];
+}
+
+function applyGroupsFilter(groups: string[]): string[] {
+  const filter = GROUPS_FILTER.trim();
+  if (!filter) return groups;
+
+  return groups.filter((group) => group.includes(filter));
+}
+
 /**
  * Cisco SSO OIDC provider — confidential client, Authorization Code flow.
  *
@@ -17,6 +76,16 @@ export interface CiscoIdentityProfile {
   name?: string;
   email?: string;
   picture?: string;
+  firstName?: string;
+  lastName?: string;
+  userName?: string;
+  displayName?: string;
+  memberOf?: string[];
+  company?: string;
+  telephoneNumber?: string;
+  manager?: string;
+  title?: string;
+  groups?: string[];
 }
 
 export function CiscoIdentity(): OIDCConfig<CiscoIdentityProfile> {
@@ -27,14 +96,42 @@ export function CiscoIdentity(): OIDCConfig<CiscoIdentityProfile> {
     issuer: process.env.CISCO_DISCOVERY_URL,
     clientId: process.env.CISCO_CLIENT_ID,
     clientSecret: process.env.CISCO_CLIENT_SECRET,
-    authorization: { params: { scope: 'openid profile email' } },
+    authorization: { params: { scope: OIDC_SCOPE } },
     checks: ['pkce', 'state', 'nonce'],
     profile(profile) {
+      const source = profile as unknown as JsonRecord;
+      const fullName = getClaimString(source, FULL_NAME_CLAIM) ?? getClaimString(source, DISPLAY_NAME_CLAIM);
+      const firstName = getClaimString(source, FIRST_NAME_CLAIM);
+      const lastName = getClaimString(source, LAST_NAME_CLAIM);
+      const userName = getClaimString(source, USER_NAME_CLAIM);
+      const email = getClaimString(source, EMAIL_CLAIM);
+      const displayName = getClaimString(source, DISPLAY_NAME_CLAIM);
+      const memberOf = getClaimStringArray(source, MEMBER_OF_CLAIM);
+      const company = getClaimString(source, COMPANY_CLAIM);
+      const telephoneNumber = getClaimString(source, TELEPHONE_NUMBER_CLAIM);
+      const manager = getClaimString(source, MANAGER_CLAIM);
+      const title = getClaimString(source, TITLE_CLAIM);
+      const groups = applyGroupsFilter(getClaimStringArray(source, GROUPS_CLAIM));
+      const fallbackName = [firstName, lastName]
+        .filter((value): value is string => Boolean(value))
+        .join(' ');
+      const resolvedName = fullName ?? (fallbackName || userName || profile.name);
+
       return {
         id: profile.sub,
-        name: profile.name,
-        email: profile.email,
+        name: resolvedName,
+        email: email ?? profile.email,
         image: profile.picture,
+        firstName,
+        lastName,
+        userName,
+        displayName,
+        memberOf: memberOf.length > 0 ? memberOf : undefined,
+        company,
+        telephoneNumber,
+        manager,
+        title,
+        groups: groups.length > 0 ? groups : undefined,
       };
     },
   };

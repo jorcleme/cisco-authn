@@ -152,6 +152,7 @@ describe('scaffolder.ts', () => {
       // authjs writes directly into src/ — no auth-flows/ utility file
       expect(existsSync(join(destDir, 'src', 'auth.ts'))).toBe(true);
       expect(existsSync(join(destDir, 'src', 'routes', 'auth', '[...all]', '+server.ts'))).toBe(true);
+      expect(existsSync(join(destDir, 'src', 'lib', 'server', 'auth-flows', 'cisco-provider.ts'))).toBe(true);
 
       // Verify framework base files exist (SvelteKit) under src/
       expect(existsSync(join(destDir, 'src', 'hooks.server.ts'))).toBe(true);
@@ -657,6 +658,167 @@ describe('scaffolder.ts', () => {
       const npmrcContent = readFileSync(join(destDir, '.npmrc'), 'utf8');
       const registryMatches = npmrcContent.match(/@cisco:registry=/g);
       expect(registryMatches?.length).toBe(1);
+    });
+
+    test('adds required auth dependencies to existing package.json for Next.js authjs flow', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        authFlow: 'auth-code-server',
+        framework: 'nextjs',
+      };
+
+      const destDir = join(TEST_DIR, 'nextjs-deps-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(
+        join(destDir, 'package.json'),
+        JSON.stringify(
+          {
+            name: 'nextjs-deps-project',
+            dependencies: {
+              next: '16.0.0',
+              react: '19.0.0',
+              'react-dom': '19.0.0',
+            },
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'nextjs', srcDir: 'src', packageManager: 'bun' },
+          overwrite: true,
+        },
+        destDir,
+      );
+
+      const packageJson = JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8')) as {
+        dependencies?: Record<string, string>;
+      };
+
+      expect(packageJson.dependencies?.['next-auth']).toBe('^4.24.13');
+      expect(packageJson.dependencies?.['@auth/core']).toBe('^0.34.3');
+      expect(packageJson.dependencies?.next).toBe('16.0.0');
+
+      const authTsContent = readFileSync(join(destDir, 'src', 'auth.ts'), 'utf8');
+      expect(authTsContent).toContain("./lib/server/auth-flows/cisco-provider.js");
+      expect(authTsContent).not.toContain('cookies:');
+
+      const nextAuthTypesContent = readFileSync(
+        join(destDir, 'src', 'types', 'next-auth.d.ts'),
+        'utf8',
+      );
+      expect(nextAuthTypesContent).toContain("declare module 'next-auth'");
+      expect(nextAuthTypesContent).toContain("declare module 'next-auth/jwt'");
+
+      const providerContent = readFileSync(
+        join(destDir, 'src', 'lib', 'server', 'auth-flows', 'cisco-provider.ts'),
+        'utf8',
+      );
+      expect(providerContent).toContain("const OIDC_SCOPE = 'openid profile email';");
+      expect(providerContent).toContain("const GROUPS_CLAIM = 'groups';");
+    });
+
+    test('threads custom OIDC claim mapping into generated cisco-provider template', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        integration: 'openid',
+        authFlow: 'auth-code-server',
+        framework: 'nextjs',
+        oidcClaimMapping: {
+          scopes: ['openid', 'profile', 'email', 'groups'],
+          firstNameClaim: 'first_name',
+          fullNameClaim: 'full_name',
+          lastNameClaim: 'last_name',
+          userNameClaim: 'user_name',
+          emailClaim: 'mail',
+          displayNameClaim: 'display_name_custom',
+          memberOfClaim: 'member_of_custom',
+          companyClaim: 'company_custom',
+          telephoneNumberClaim: 'phone_custom',
+          managerClaim: 'manager_custom',
+          titleClaim: 'title_custom',
+          groupsClaim: 'groups_custom',
+          groupsFilter: 'eng-',
+        },
+      };
+
+      const destDir = join(TEST_DIR, 'nextjs-custom-claims-project');
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'nextjs', srcDir: 'src', packageManager: 'bun' },
+          overwrite: true,
+        },
+        destDir,
+      );
+
+      const providerContent = readFileSync(
+        join(destDir, 'src', 'lib', 'server', 'auth-flows', 'cisco-provider.ts'),
+        'utf8',
+      );
+
+      expect(providerContent).toContain("const OIDC_SCOPE = 'openid profile email groups';");
+      expect(providerContent).toContain("const FIRST_NAME_CLAIM = 'first_name';");
+      expect(providerContent).toContain("const FULL_NAME_CLAIM = 'full_name';");
+      expect(providerContent).toContain("const LAST_NAME_CLAIM = 'last_name';");
+      expect(providerContent).toContain("const USER_NAME_CLAIM = 'user_name';");
+      expect(providerContent).toContain("const EMAIL_CLAIM = 'mail';");
+      expect(providerContent).toContain("const GROUPS_CLAIM = 'groups_custom';");
+      expect(providerContent).toContain("const GROUPS_FILTER = 'eng-';");
+    });
+
+    test('does not overwrite existing dependency versions in package.json', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        authFlow: 'auth-code-server',
+        framework: 'nextjs',
+      };
+
+      const destDir = join(TEST_DIR, 'nextjs-existing-deps-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(
+        join(destDir, 'package.json'),
+        JSON.stringify(
+          {
+            name: 'nextjs-existing-deps-project',
+            dependencies: {
+              next: '16.0.0',
+              react: '19.0.0',
+              'react-dom': '19.0.0',
+              'next-auth': '^4.0.0',
+            },
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'nextjs', srcDir: 'src', packageManager: 'bun' },
+          overwrite: true,
+        },
+        destDir,
+      );
+
+      const packageJson = JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8')) as {
+        dependencies?: Record<string, string>;
+      };
+
+      expect(packageJson.dependencies?.['next-auth']).toBe('^4.0.0');
+      expect(packageJson.dependencies?.['@auth/core']).toBe('^0.34.3');
     });
   });
 });

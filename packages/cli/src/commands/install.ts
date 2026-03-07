@@ -1,7 +1,23 @@
 import * as p from '@clack/prompts';
+import pc from 'picocolors';
 import { collectAuthConfig } from '../prompts.js';
 import { scaffold } from '../scaffolder.js';
-import { detectFramework, detectPackageManager, detectSrcDir } from '../detect.js';
+import {
+  detectFramework,
+  detectPackageManager,
+  detectSrcDir
+} from '../detect.js';
+import { detectFrameworkWithAI } from '../detect-agent.js';
+import { runAuthAgent } from '../agent-runner.js';
+import { runCopilotDeviceAuth } from '../auth/github-copilot-auth.js';
+import {
+  getCopilotToken,
+  saveCopilotToken,
+  hasCachedToken
+} from '../auth/copilot-token-manager.js';
+import { CopilotProvider } from '../llm/providers/copilot-provider.js';
+import { AnthropicProvider } from '../llm/providers/anthropic-provider.js';
+import type { AgentLLMClient } from '../llm/agent-llm-client.js';
 import { getFrameworkConfig } from '../lib/framework-config.js';
 import { envStore } from '../lib/env-store.js';
 import type {
@@ -12,16 +28,25 @@ import type {
   DuoEnvironment,
   Framework,
   ProjectInfo,
-  Provider,
+  Provider
 } from '../types.js';
 import { deriveAuthFlow } from '../types.js';
 import { NDJSONEmitter, createEvent } from '../streaming/ndjson-emitter.js';
 import { installMachine } from '../machine/install-machine.js';
-import type { DetectOutput, ScaffoldOutput, ValidateOutput } from '../machine/install-machine.types.js';
+import type {
+  AgentOutput,
+  CopilotAuthOutput,
+  DetectOutput,
+  ScaffoldOutput,
+  ValidateOutput
+} from '../machine/install-machine.types.js';
 import { createActor, fromPromise } from 'xstate';
 import { isJsonMode } from '../utils/output.js';
 
-export function mergeCredentials(config: AuthConfig, activeEnvCreds: AuthCredentials | null): AuthConfig {
+export function mergeCredentials(
+  config: AuthConfig,
+  activeEnvCreds: AuthCredentials | null
+): AuthConfig {
   if (!activeEnvCreds) return config;
 
   const existing = config.credentials ?? {};
@@ -29,14 +54,17 @@ export function mergeCredentials(config: AuthConfig, activeEnvCreds: AuthCredent
     clientId: existing.clientId ?? activeEnvCreds.clientId,
     clientSecret: existing.clientSecret ?? activeEnvCreds.clientSecret,
     discoveryUrl: existing.discoveryUrl ?? activeEnvCreds.discoveryUrl,
-    tokenIntrospectionUrl: existing.tokenIntrospectionUrl ?? activeEnvCreds.tokenIntrospectionUrl,
+    tokenIntrospectionUrl:
+      existing.tokenIntrospectionUrl ?? activeEnvCreds.tokenIntrospectionUrl
   };
 
   return {
     ...config,
-    credentials: Object.values(merged).some((value) => typeof value === 'string' && value.length > 0)
+    credentials: Object.values(merged).some(
+      (value) => typeof value === 'string' && value.length > 0
+    )
       ? merged
-      : undefined,
+      : undefined
   };
 }
 
@@ -52,6 +80,7 @@ export interface InstallCommandOptions {
   provider?: Provider;
   appType?: AppType;
   duoEnvironment?: DuoEnvironment;
+  model?: string;
   yes?: boolean;
 }
 
@@ -67,7 +96,7 @@ export function validatePrefillFlags(opts: InstallCommandOptions): {
     { key: 'framework', present: Boolean(opts.framework) },
     { key: 'audience', present: Boolean(opts.audience) },
     { key: 'provider', present: Boolean(opts.provider) },
-    { key: 'appType', present: Boolean(opts.appType) },
+    { key: 'appType', present: Boolean(opts.appType) }
   ] as const;
 
   const missing = required
@@ -76,17 +105,19 @@ export function validatePrefillFlags(opts: InstallCommandOptions): {
 
   return {
     isComplete: missing.length === 0,
-    missing,
+    missing
   };
 }
 
-export function resolveRetryMode(options: Pick<InstallCommandOptions, 'yes'>): 'auto' | 'prompt' {
+export function resolveRetryMode(
+  options: Pick<InstallCommandOptions, 'yes'>
+): 'auto' | 'prompt' {
   return options.yes || isJsonMode() ? 'auto' : 'prompt';
 }
 
 export function buildConfigFromFlags(
   opts: InstallCommandOptions,
-  cwd: string,
+  cwd: string
 ): { config: AuthConfig; projectInfo: ProjectInfo } {
   const framework = opts.framework!;
   const srcDir = detectSrcDir(cwd, framework);
@@ -103,20 +134,29 @@ export function buildConfigFromFlags(
         ? {
             clientId: opts.clientId,
             clientSecret: opts.clientSecret,
-            discoveryUrl: opts.discoveryUrl,
+            discoveryUrl: opts.discoveryUrl
           }
-        : undefined,
+        : undefined
   };
 
   const config: AuthConfig = {
     ...partialConfig,
-    authFlow: deriveAuthFlow(partialConfig),
+    authFlow: deriveAuthFlow(partialConfig)
   };
 
   return { config, projectInfo: { framework, srcDir, packageManager } };
 }
 
-export async function runInstallCommand(options: InstallCommandOptions = {}): Promise<void> {
+function resolveLLMClient(copilotToken: string | null): AgentLLMClient | null {
+  if (copilotToken) return new CopilotProvider(copilotToken);
+  const anthropicKey = process.env.ANTHROPIC_API_KEY;
+  if (anthropicKey) return new AnthropicProvider(anthropicKey);
+  return null;
+}
+
+export async function runInstallCommand(
+  options: InstallCommandOptions = {}
+): Promise<void> {
   const cwd = options.cwd ?? process.cwd();
   const emitter = new NDJSONEmitter();
   let spinner: ReturnType<typeof p.spinner> | null = null;
@@ -147,9 +187,9 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
           missingRequired: prefillValidation.missing,
           hasClientId: Boolean(options.clientId),
           hasClientSecret: Boolean(options.clientSecret),
-          hasDiscoveryUrl: Boolean(options.discoveryUrl),
-        },
-      ),
+          hasDiscoveryUrl: Boolean(options.discoveryUrl)
+        }
+      )
     );
   }
 
@@ -170,8 +210,8 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
         hasClientId: Boolean(options.clientId),
         hasClientSecret: Boolean(options.clientSecret),
         hasDiscoveryUrl: Boolean(options.discoveryUrl),
-        yes: Boolean(options.yes),
-      }),
+        yes: Boolean(options.yes)
+      })
     );
     const prefilled = buildConfigFromFlags(options, cwd);
     prefilledConfig = prefilled.config;
@@ -180,56 +220,217 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
 
   const runtimeMachine = installMachine.provide({
     actors: {
-      detectFramework: fromPromise<DetectOutput, { cwd: string }>(async ({ input }) => {
-        const detected = detectFramework(input.cwd);
-        if (!detected) {
+      runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
+        async () => {
+          emitter.emit(createEvent('copilot:auth-start', 'info', {}));
+
+          if (hasCachedToken()) {
+            const cached = await getCopilotToken();
+            if (cached) {
+              emitter.emit(
+                createEvent('copilot:auth-complete', 'success', {
+                  source: 'cache'
+                })
+              );
+              return { token: cached, skipped: false };
+            }
+          }
+
+          emitter.emit(createEvent('copilot:auth-device-code', 'info', {}));
+
+          let deviceCodeData: {
+            userCode: string;
+            verificationUri: string;
+          } | null = null;
+
+          const { token, expiresAt } = await runCopilotDeviceAuth({
+            onDeviceCode: (code) => {
+              deviceCodeData = {
+                userCode: code.user_code,
+                verificationUri: code.verification_uri
+              };
+              emitter.emit(
+                createEvent('copilot:auth-device-code', 'info', {
+                  userCode: code.user_code,
+                  verificationUri: code.verification_uri,
+                  expiresIn: code.expires_in
+                })
+              );
+
+              p.log.step('Login with GitHub Copilot');
+              p.log.message(
+                [
+                  '',
+                  `  ${pc.dim('Navigate to:')}  ${pc.cyan(pc.bold(code.verification_uri))}`,
+                  `  ${pc.dim('Enter code: ')}  ${pc.yellow(pc.bold(code.user_code))}`,
+                  ''
+                ].join('\n')
+              );
+            },
+            onWaiting: () => {
+              emitter.emit(createEvent('copilot:auth-waiting', 'info', {}));
+            }
+          });
+
+          saveCopilotToken('', token, expiresAt);
+          emitter.emit(
+            createEvent('copilot:auth-complete', 'success', {
+              source: 'device-flow',
+              userCode: deviceCodeData!.userCode
+            })
+          );
+          p.log.success('GitHub Copilot authorized');
+
+          return { token, skipped: false };
+        }
+      ),
+
+      detectFramework: fromPromise<DetectOutput, { cwd: string }>(
+        async ({ input }) => {
+          const detected = detectFramework(input.cwd);
+
+          if (!detected) {
+            return {
+              framework: 'vanilla' as const,
+              method: 'manual' as const,
+              confidence: 'unsure' as const
+            };
+          }
+
+          if (detected.confidence === 'certain') {
+            return {
+              framework: detected.framework,
+              method: 'config-file' as const,
+              confidence: 'certain' as const
+            };
+          }
+
+          const aiResult = await detectFrameworkWithAI(input.cwd);
+          if (aiResult) {
+            return {
+              framework: aiResult.framework,
+              method: 'ai-agent' as const,
+              confidence: aiResult.confidence
+            };
+          }
+
           return {
-            framework: 'vanilla' as const,
-            method: 'manual' as const,
-            confidence: 'unsure' as const,
+            framework: detected.framework,
+            method: 'package-json' as const,
+            confidence:
+              detected.confidence === 'ambiguous'
+                ? 'unsure'
+                : detected.confidence
           };
         }
+      ),
 
-        const method =
-          detected.confidence === 'certain'
-            ? 'config-file'
-            : 'package-json';
+      runAgent: fromPromise<
+        AgentOutput,
+        {
+          config: AuthConfig;
+          projectInfo: ProjectInfo;
+          cwd: string;
+          copilotToken: string | null;
+          model: string | null;
+        }
+      >(async ({ input }) => {
+        const llmClient = resolveLLMClient(input.copilotToken);
 
-        return {
-          framework: detected.framework,
-          method,
-          confidence: detected.confidence === 'ambiguous' ? 'unsure' : detected.confidence,
-        };
+        if (!llmClient) {
+          emitter.emit(
+            createEvent('agent:skipped', 'info', { reason: 'no-llm-provider' })
+          );
+          return { filesWritten: 0, ran: false };
+        }
+
+        const agentSpinner = p.spinner();
+        agentSpinner.start(
+          `${llmClient.providerName === 'github-copilot' ? 'Copilot' : 'Claude'} is analyzing your project and preparing auth changes...`
+        );
+        emitter.emit(
+          createEvent('agent:start', 'info', {
+            framework: input.config.framework,
+            provider: llmClient.providerName
+          })
+        );
+
+        const result = await runAuthAgent({
+          config: input.config,
+          projectInfo: input.projectInfo,
+          cwd: input.cwd,
+          model: input.model,
+          llmClient,
+          onProgress: (message) => {
+            agentSpinner.message(message);
+            emitter.emit(createEvent('agent:progress', 'info', { message }));
+          }
+        });
+
+        if (!result) {
+          agentSpinner.stop('Agent skipped — falling back to static templates');
+          emitter.emit(
+            createEvent('agent:skipped', 'info', { reason: 'agent-error' })
+          );
+          return { filesWritten: 0, ran: false };
+        }
+
+        const agentSummary =
+          result.filesWritten > 0
+            ? `Agent wrote ${result.filesWritten} file${result.filesWritten !== 1 ? 's' : ''}`
+            : 'Agent prepared recommendations; applying static templates';
+
+        agentSpinner.stop(agentSummary);
+        emitter.emit(
+          createEvent('agent:complete', 'success', {
+            filesWritten: result.filesWritten,
+            summary: agentSummary
+          })
+        );
+        return result;
       }),
-      runScaffold: fromPromise<ScaffoldOutput, { config: AuthConfig; projectInfo: ProjectInfo; cwd: string }>(async ({ input }) => {
+
+      runScaffold: fromPromise<
+        ScaffoldOutput,
+        { config: AuthConfig; projectInfo: ProjectInfo; cwd: string }
+      >(async ({ input }) => {
         await scaffold(
           {
             config: input.config,
             projectInfo: input.projectInfo,
-            overwrite: true,
+            overwrite: true
           },
-          input.cwd,
+          input.cwd
         );
 
         return { filesWritten: 0 };
       }),
-      runValidation: fromPromise<ValidateOutput, { cwd: string; framework: AuthConfig['framework'] }>(async () => ({ warnings: [] })),
-    },
+
+      runValidation: fromPromise<
+        ValidateOutput,
+        { cwd: string; framework: AuthConfig['framework'] }
+      >(async () => ({ warnings: [] }))
+    }
   });
 
   const actor = createActor(runtimeMachine, {
-    input: {
-      cwd,
-      jsonMode: options.json,
-      prefilledConfig,
-      prefilledProjectInfo,
-    },
-  });
+      input: {
+        cwd,
+        jsonMode: options.json,
+        prefilledConfig,
+        prefilledProjectInfo,
+        model: options.model
+      }
+    });
 
   const installPromise = new Promise<void>((resolve, reject) => {
     const subscription = actor.subscribe((snapshot) => {
       const state = String(snapshot.value);
       if (state !== previousState) {
+        if (state === 'copilotAuth') {
+          emitter.emit(createEvent('copilot:auth-start', 'info', {}));
+        }
+
         if (state === 'detecting') {
           emitter.emit(createEvent('detection:start', 'info', { cwd }));
         }
@@ -239,24 +440,31 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
             createEvent('detection:complete', 'success', {
               framework: snapshot.context.framework,
               confidence: snapshot.context.detectionConfidence,
-              method: snapshot.context.detectionMethod,
-            }),
+              method: snapshot.context.detectionMethod
+            })
           );
           emitter.emit(createEvent('prompting:start', 'info', {}));
         }
 
-        if (state === 'scaffolding') {
+        if (state === 'agentExecution') {
           emitter.emit(
             createEvent('prompting:complete', 'success', {
               framework: snapshot.context.projectInfo?.framework,
               appType: snapshot.context.config?.appType,
               provider: snapshot.context.config?.provider,
-              audience: snapshot.context.config?.audience,
-            }),
+              audience: snapshot.context.config?.audience
+            })
           );
+        }
+
+        if (state === 'scaffolding') {
           spinner = p.spinner();
           spinner.start('Writing auth files...');
-          emitter.emit(createEvent('scaffold:start', 'info', { framework: snapshot.context.projectInfo?.framework }));
+          emitter.emit(
+            createEvent('scaffold:start', 'info', {
+              framework: snapshot.context.projectInfo?.framework
+            })
+          );
         }
 
         if (state === 'validating') {
@@ -264,8 +472,16 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
             spinner.stop('Auth files written');
             spinner = null;
           }
-          emitter.emit(createEvent('scaffold:complete', 'success', { framework: snapshot.context.projectInfo?.framework }));
-          emitter.emit(createEvent('validation:start', 'info', { framework: snapshot.context.projectInfo?.framework }));
+          emitter.emit(
+            createEvent('scaffold:complete', 'success', {
+              framework: snapshot.context.projectInfo?.framework
+            })
+          );
+          emitter.emit(
+            createEvent('validation:start', 'info', {
+              framework: snapshot.context.projectInfo?.framework
+            })
+          );
         }
 
         if (state === 'done') {
@@ -273,11 +489,22 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
             spinner.stop('Auth files written');
             spinner = null;
           }
-          emitter.emit(createEvent('validation:complete', 'success', { framework: snapshot.context.projectInfo?.framework, warnings: 0 }));
-          emitter.emit(createEvent('done', 'success', { framework: snapshot.context.projectInfo?.framework }));
+          emitter.emit(
+            createEvent('validation:complete', 'success', {
+              framework: snapshot.context.projectInfo?.framework,
+              warnings: 0
+            })
+          );
+          emitter.emit(
+            createEvent('done', 'success', {
+              framework: snapshot.context.projectInfo?.framework
+            })
+          );
 
           if (snapshot.context.projectInfo) {
-            const fwConfig = getFrameworkConfig(snapshot.context.projectInfo.framework);
+            const fwConfig = getFrameworkConfig(
+              snapshot.context.projectInfo.framework
+            );
             p.note(fwConfig.ui.nextSteps.join('\n'), 'Next Steps');
           }
           p.outro('Auth is wired. Read AUTH.md for CCI registration steps.');
@@ -292,8 +519,11 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
             spinner = null;
           }
 
-          const message = snapshot.context.error?.message ?? 'Unknown install error';
-          emitter.emit(createEvent('error', 'error', { stage: 'install', message }));
+          const message =
+            snapshot.context.error?.message ?? 'Unknown install error';
+          emitter.emit(
+            createEvent('error', 'error', { stage: 'install', message })
+          );
           p.log.error(message);
           resolved = true;
           subscription.unsubscribe();
@@ -317,42 +547,57 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
       if (state === 'awaitingRetry' && !retryPromptInFlight) {
         retryPromptInFlight = true;
         const failedState = snapshot.context.retryFailedState ?? 'unknown';
-        const errorMessage = snapshot.context.error?.message ?? 'An error occurred';
+        const errorMessage =
+          snapshot.context.error?.message ?? 'An error occurred';
 
         if (resolveRetryMode(options) === 'auto') {
-          emitter.emit(createEvent('retry:confirmed', 'info', {
-            failedState,
-            auto: true,
-            reason: options.yes ? 'yes-flag' : 'json-mode',
-          }));
+          emitter.emit(
+            createEvent('retry:confirmed', 'info', {
+              failedState,
+              auto: true,
+              reason: options.yes ? 'yes-flag' : 'json-mode'
+            })
+          );
           actor.send({ type: 'RETRY' });
           retryPromptInFlight = false;
           return;
         }
 
-        emitter.emit(createEvent('retry:prompt-shown', 'warn', { failedState, retryCount: snapshot.context.retryCount }));
+        emitter.emit(
+          createEvent('retry:prompt-shown', 'warn', {
+            failedState,
+            retryCount: snapshot.context.retryCount
+          })
+        );
         (async () => {
           const choice = await p.select({
             message: `${errorMessage}\n  What would you like to do? (attempt ${snapshot.context.retryCount} of 3)`,
             options: [
               { value: 'retry', label: 'Retry with same config' },
               { value: 'reprompt', label: 'Re-enter configuration and retry' },
-              { value: 'cancel', label: 'Cancel' },
-            ],
+              { value: 'cancel', label: 'Cancel' }
+            ]
           });
           if (p.isCancel(choice) || choice === 'cancel') {
-            emitter.emit(createEvent('retry:cancelled', 'info', { failedState }));
+            emitter.emit(
+              createEvent('retry:cancelled', 'info', { failedState })
+            );
             actor.send({ type: 'CANCEL' });
           } else if (choice === 'reprompt') {
-            emitter.emit(createEvent('retry:reprompting', 'info', { failedState }));
+            emitter.emit(
+              createEvent('retry:reprompting', 'info', { failedState })
+            );
             actor.send({ type: 'RETRY_WITH_REPROMPT' });
           } else {
-            emitter.emit(createEvent('retry:confirmed', 'info', { failedState }));
+            emitter.emit(
+              createEvent('retry:confirmed', 'info', { failedState })
+            );
             actor.send({ type: 'RETRY' });
           }
           retryPromptInFlight = false;
         })().catch((error: unknown) => {
-          const message = error instanceof Error ? error.message : String(error);
+          const message =
+            error instanceof Error ? error.message : String(error);
           p.log.error(message);
           actor.send({ type: 'CANCEL' });
           retryPromptInFlight = false;
@@ -371,7 +616,9 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
             if (activeEnv) {
               mergedConfig = mergeCredentials(config, activeEnv.credentials);
               actor.send({ type: 'ENV_LOADED', envName: activeEnvName });
-              emitter.emit(createEvent('env:loaded', 'info', { name: activeEnvName }));
+              emitter.emit(
+                createEvent('env:loaded', 'info', { name: activeEnvName })
+              );
               p.log.message(`Using active environment: ${activeEnvName}`);
             }
           }
@@ -379,12 +626,13 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
           actor.send({
             type: 'PROMPT_DONE',
             config: mergedConfig,
-            projectInfo,
+            projectInfo
           });
 
           promptInFlight = false;
         })().catch((error: unknown) => {
-          const message = error instanceof Error ? error.message : String(error);
+          const message =
+            error instanceof Error ? error.message : String(error);
           p.log.error(message);
           actor.send({ type: 'CANCEL' });
           promptInFlight = false;

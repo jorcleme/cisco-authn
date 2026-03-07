@@ -25,8 +25,8 @@ cp .env.example .env
 
 Then edit `.env`:
 ```
-CISCO_CLIENT_ID=<your-client-id-from-cci>
-CISCO_CLIENT_SECRET=<your-client-secret-from-cci>
+CISCO_CLIENT_ID=<your-client-id-from-myid-sso>
+CISCO_CLIENT_SECRET=<your-client-secret-from-myid-sso>
 CISCO_DISCOVERY_URL={{CISCO_DISCOVERY_URL}}
 ```
 
@@ -75,8 +75,8 @@ export const load: PageServerLoad = async (event) => {
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `CISCO_CLIENT_ID` | Yes | OAuth client ID from CCI |
-| `CISCO_CLIENT_SECRET` | Yes | OAuth client secret from CCI |
+| `CISCO_CLIENT_ID` | Yes | OAuth client ID from the Self-Service Tool (myid-sso) |
+| `CISCO_CLIENT_SECRET` | Yes | OAuth client secret from the Self-Service Tool (myid-sso) |
 | `CISCO_DISCOVERY_URL` | Yes | OIDC discovery endpoint |
 | `CISCO_CALLBACK_PATH` | No | Default: `{{CISCO_CALLBACK_PATH}}` |
 | `CISCO_LOGOUT_PATH` | No | Default: `{{CISCO_LOGOUT_PATH}}` |

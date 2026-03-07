@@ -1,14 +1,16 @@
-import { setup, assign, fromPromise, createActor } from 'xstate';
+import { setup, assign, fromPromise, createActor, not } from 'xstate';
 import type { AuthConfig, Framework, ProjectInfo } from '../types.js';
 import type {
   InstallContext,
   InstallEvent,
   MachineInput,
   DetectOutput,
+  CopilotAuthOutput,
+  AgentOutput,
   ScaffoldOutput,
   ValidateOutput,
 } from './install-machine.types.js';
-import { canRetry, hasCredentials, isRetryable } from './guards.js';
+import { canRetry, hasCredentials, hasLLMProvider, isRetryable } from './guards.js';
 
 function toError(err: unknown): Error {
   if (err instanceof Error) return err;
@@ -39,14 +41,31 @@ export const installMachine = setup({
     canRetry,
     hasCredentials,
     isRetryable,
+    hasLLMProvider,
     hasPrefilledConfig: ({ context }) =>
       context.prefilledConfig !== null && context.prefilledProjectInfo !== null,
   },
 
   actors: {
+    runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
+      async ({ input: _input }) => {
+        throw new Error('runCopilotAuth not implemented');
+      },
+    ),
     detectFramework: fromPromise<DetectOutput, { cwd: string }>(
       async ({ input: _input }) => {
         throw new Error('detectFramework not implemented');
+      },
+    ),
+    runAgent: fromPromise<AgentOutput, {
+      config: AuthConfig;
+      projectInfo: ProjectInfo;
+      cwd: string;
+      copilotToken: string | null;
+      model: string | null;
+    }>(
+      async ({ input: _input }) => {
+        throw new Error('runAgent not implemented');
       },
     ),
     runScaffold: fromPromise<ScaffoldOutput, { config: AuthConfig; projectInfo: ProjectInfo; cwd: string }>(
@@ -62,7 +81,7 @@ export const installMachine = setup({
   },
 }).createMachine({
   id: 'install',
-  initial: 'idle',
+  initial: 'copilotAuth',
 
   context: ({ input }) => ({
     cwd: input.cwd,
@@ -77,6 +96,9 @@ export const installMachine = setup({
     detectionConfidence: null,
     activeEnvName: null,
     retryFailedState: null,
+    agentFilesWritten: null,
+    copilotToken: null,
+    model: input.model ?? null,
   }),
 
   on: {
@@ -89,8 +111,68 @@ export const installMachine = setup({
   },
 
   states: {
-    idle: {
-      always: { target: 'detecting' },
+    copilotAuth: {
+      on: {
+        COPILOT_AUTH_DONE: {
+          target: 'detecting',
+          actions: assign({
+            copilotToken: ({ event }) => event.token,
+            error: () => null,
+          }),
+        },
+        COPILOT_AUTH_SKIP: {
+          target: 'detecting',
+          actions: assign({ error: () => null }),
+        },
+        COPILOT_AUTH_FAIL: [
+          {
+            target: 'awaitingRetry',
+            guard: ({ context, event }) => isRetryable({ event }) && canRetry({ context }),
+            actions: assign({
+              retryCount: ({ context }) => context.retryCount + 1,
+              error: ({ event }) => event.error,
+              retryFailedState: () => 'copilotAuth' as const,
+            }),
+          },
+          {
+            target: 'detecting',
+            actions: assign({ error: () => null }),
+          },
+        ],
+      },
+      invoke: {
+        src: 'runCopilotAuth',
+        input: ({ context }) => ({ cwd: context.cwd }),
+        onDone: [
+          {
+            target: 'detecting',
+            guard: ({ event }) => event.output.skipped,
+            actions: assign({ copilotToken: () => null, error: () => null }),
+          },
+          {
+            target: 'detecting',
+            actions: assign({
+              copilotToken: ({ event }) => event.output.token,
+              error: () => null,
+            }),
+          },
+        ],
+        onError: [
+          {
+            target: 'awaitingRetry',
+            guard: ({ context, event }) => thrownIsRetryable(event.error) && canRetry({ context }),
+            actions: assign({
+              retryCount: ({ context }) => context.retryCount + 1,
+              error: ({ event }) => toError(event.error),
+              retryFailedState: () => 'copilotAuth' as const,
+            }),
+          },
+          {
+            target: 'detecting',
+            actions: assign({ error: () => null }),
+          },
+        ],
+      },
     },
 
     detecting: {
@@ -127,7 +209,7 @@ export const installMachine = setup({
         input: ({ context }) => ({ cwd: context.cwd }),
         onDone: [
           {
-            target: 'scaffolding',
+            target: 'agentExecution',
             guard: 'hasPrefilledConfig',
             actions: assign({
               framework: ({ event }) => event.output.framework,
@@ -171,12 +253,77 @@ export const installMachine = setup({
     prompting: {
       on: {
         PROMPT_DONE: {
-          target: 'scaffolding',
+          target: 'agentExecution',
           actions: assign({
             config: ({ event }) => event.config,
             projectInfo: ({ event }) => event.projectInfo,
           }),
         },
+      },
+    },
+
+    agentExecution: {
+      always: [
+        {
+          target: 'scaffolding',
+          guard: not('hasLLMProvider'),
+        },
+      ],
+      on: {
+        AGENT_DONE: {
+          target: 'scaffolding',
+          actions: assign({
+            agentFilesWritten: ({ event }) => event.filesWritten,
+            error: () => null,
+          }),
+        },
+        AGENT_FAIL: [
+          {
+            target: 'awaitingRetry',
+            guard: ({ context, event }) => isRetryable({ event }) && canRetry({ context }),
+            actions: assign({
+              retryCount: ({ context }) => context.retryCount + 1,
+              error: ({ event }) => event.error,
+              retryFailedState: () => 'agentExecution' as const,
+            }),
+          },
+          {
+            target: 'scaffolding',
+            actions: assign({ error: () => null }),
+          },
+        ],
+      },
+      invoke: {
+        src: 'runAgent',
+        input: ({ context }) => ({
+          config: context.config!,
+          projectInfo: context.projectInfo!,
+          cwd: context.cwd,
+          copilotToken: context.copilotToken,
+          model: context.model,
+        }),
+        onDone: {
+          target: 'scaffolding',
+          actions: assign({
+            agentFilesWritten: ({ event }) => event.output.filesWritten,
+            error: () => null,
+          }),
+        },
+        onError: [
+          {
+            target: 'awaitingRetry',
+            guard: ({ context, event }) => thrownIsRetryable(event.error) && canRetry({ context }),
+            actions: assign({
+              retryCount: ({ context }) => context.retryCount + 1,
+              error: ({ event }) => toError(event.error),
+              retryFailedState: () => 'agentExecution' as const,
+            }),
+          },
+          {
+            target: 'scaffolding',
+            actions: assign({ error: () => null }),
+          },
+        ],
       },
     },
 
@@ -293,8 +440,18 @@ export const installMachine = setup({
       on: {
         RETRY: [
           {
+            target: 'copilotAuth',
+            guard: ({ context }) => context.retryFailedState === 'copilotAuth',
+            actions: assign({ retryFailedState: () => null }),
+          },
+          {
             target: 'detecting',
             guard: ({ context }) => context.retryFailedState === 'detecting',
+            actions: assign({ retryFailedState: () => null }),
+          },
+          {
+            target: 'agentExecution',
+            guard: ({ context }) => context.retryFailedState === 'agentExecution',
             actions: assign({ retryFailedState: () => null }),
           },
           {

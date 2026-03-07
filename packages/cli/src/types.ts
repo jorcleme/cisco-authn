@@ -20,6 +20,41 @@ export type ApiPattern = 'app-to-app' | 'mashery' | 'mulesoft';
 export type Framework = 'sveltekit' | 'nextjs' | 'react-router' | 'tanstack' | 'react-spa' | 'vanilla';
 export type DetectedFramework = Framework | null;
 export type PackageManager = 'bun' | 'npm' | 'yarn' | 'pnpm';
+export type OidcScope = 'openid' | 'profile' | 'email' | 'groups';
+
+export const DEFAULT_OIDC_SCOPES: OidcScope[] = ['openid', 'profile', 'email'];
+
+export const DEFAULT_OIDC_CLAIM_MAPPING = {
+  firstNameClaim: 'given_name',
+  fullNameClaim: 'name',
+  lastNameClaim: 'family_name',
+  userNameClaim: 'preferred_username',
+  emailClaim: 'email',
+  displayNameClaim: 'display_name',
+  memberOfClaim: 'member_of',
+  companyClaim: 'company',
+  telephoneNumberClaim: 'phone_number',
+  managerClaim: 'manager',
+  titleClaim: 'title',
+  groupsClaim: 'groups',
+} as const;
+
+export interface OidcClaimMapping {
+  scopes: OidcScope[];
+  firstNameClaim: string;
+  fullNameClaim: string;
+  lastNameClaim: string;
+  userNameClaim: string;
+  emailClaim: string;
+  displayNameClaim?: string;
+  memberOfClaim?: string;
+  companyClaim?: string;
+  telephoneNumberClaim?: string;
+  managerClaim?: string;
+  titleClaim?: string;
+  groupsClaim: string;
+  groupsFilter?: string;
+}
 
 // Duo discovery URLs are per-app and include the CLIENT_ID in the path.
 // Apps are registered at https://myid-sso.cisco.com
@@ -134,6 +169,7 @@ export interface AuthConfig {
   grantTypes?: GrantType[];
   /** Only present for native app (non-workforce OIDC). */
   redirectUris?: RedirectUris;
+  oidcClaimMapping?: OidcClaimMapping;
   /** Only present for SAML Web Application flow (integration === 'saml'). */
   samlConfig?: SamlConfig;
 }
@@ -158,6 +194,20 @@ export interface TemplateVars {
   /** Primary login redirect path/URI (first entry in loginRedirectUris, or default '/auth/callback'). */
   CISCO_CALLBACK_PATH: string;
   CISCO_LOGOUT_PATH: string;
+  CISCO_OIDC_SCOPE?: string;
+  CISCO_OIDC_CLAIM_FIRST_NAME?: string;
+  CISCO_OIDC_CLAIM_FULL_NAME?: string;
+  CISCO_OIDC_CLAIM_LAST_NAME?: string;
+  CISCO_OIDC_CLAIM_USER_NAME?: string;
+  CISCO_OIDC_CLAIM_EMAIL?: string;
+  CISCO_OIDC_CLAIM_DISPLAY_NAME?: string;
+  CISCO_OIDC_CLAIM_MEMBER_OF?: string;
+  CISCO_OIDC_CLAIM_COMPANY?: string;
+  CISCO_OIDC_CLAIM_TELEPHONE_NUMBER?: string;
+  CISCO_OIDC_CLAIM_MANAGER?: string;
+  CISCO_OIDC_CLAIM_TITLE?: string;
+  CISCO_OIDC_CLAIM_GROUPS?: string;
+  CISCO_OIDC_GROUPS_FILTER?: string;
   /**
    * All login redirect URIs as a comma-separated string.
    * Matches what is registered in myid-sso for native apps.
