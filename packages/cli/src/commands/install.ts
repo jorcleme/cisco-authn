@@ -19,6 +19,7 @@ import { NDJSONEmitter, createEvent } from '../streaming/ndjson-emitter.js';
 import { installMachine } from '../machine/install-machine.js';
 import type { DetectOutput, ScaffoldOutput, ValidateOutput } from '../machine/install-machine.types.js';
 import { createActor, fromPromise } from 'xstate';
+import { isJsonMode } from '../utils/output.js';
 
 export function mergeCredentials(config: AuthConfig, activeEnvCreds: AuthCredentials | null): AuthConfig {
   if (!activeEnvCreds) return config;
@@ -55,7 +56,32 @@ export interface InstallCommandOptions {
 }
 
 export function canSkipPrompts(opts: InstallCommandOptions): boolean {
-  return !!(opts.framework && opts.audience && opts.provider && opts.appType);
+  return validatePrefillFlags(opts).isComplete;
+}
+
+export function validatePrefillFlags(opts: InstallCommandOptions): {
+  isComplete: boolean;
+  missing: Array<'framework' | 'audience' | 'provider' | 'appType'>;
+} {
+  const required = [
+    { key: 'framework', present: Boolean(opts.framework) },
+    { key: 'audience', present: Boolean(opts.audience) },
+    { key: 'provider', present: Boolean(opts.provider) },
+    { key: 'appType', present: Boolean(opts.appType) },
+  ] as const;
+
+  const missing = required
+    .filter((entry) => !entry.present)
+    .map((entry) => entry.key);
+
+  return {
+    isComplete: missing.length === 0,
+    missing,
+  };
+}
+
+export function resolveRetryMode(options: Pick<InstallCommandOptions, 'yes'>): 'auto' | 'prompt' {
+  return options.yes || isJsonMode() ? 'auto' : 'prompt';
 }
 
 export function buildConfigFromFlags(
@@ -101,6 +127,31 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
   let previousState = '';
 
   emitter.emit(createEvent('cli:start', 'info', { cwd }));
+
+  const prefillValidation = validatePrefillFlags(options);
+  if (
+    options.framework ||
+    options.audience ||
+    options.provider ||
+    options.appType ||
+    options.clientId ||
+    options.clientSecret ||
+    options.discoveryUrl
+  ) {
+    emitter.emit(
+      createEvent(
+        'install:flags-validated',
+        prefillValidation.isComplete ? 'success' : 'warn',
+        {
+          validForNonInteractive: prefillValidation.isComplete,
+          missingRequired: prefillValidation.missing,
+          hasClientId: Boolean(options.clientId),
+          hasClientSecret: Boolean(options.clientSecret),
+          hasDiscoveryUrl: Boolean(options.discoveryUrl),
+        },
+      ),
+    );
+  }
 
   if (options.intro !== false) {
     p.intro('create-cisco-authn');
@@ -267,6 +318,18 @@ export async function runInstallCommand(options: InstallCommandOptions = {}): Pr
         retryPromptInFlight = true;
         const failedState = snapshot.context.retryFailedState ?? 'unknown';
         const errorMessage = snapshot.context.error?.message ?? 'An error occurred';
+
+        if (resolveRetryMode(options) === 'auto') {
+          emitter.emit(createEvent('retry:confirmed', 'info', {
+            failedState,
+            auto: true,
+            reason: options.yes ? 'yes-flag' : 'json-mode',
+          }));
+          actor.send({ type: 'RETRY' });
+          retryPromptInFlight = false;
+          return;
+        }
+
         emitter.emit(createEvent('retry:prompt-shown', 'warn', { failedState, retryCount: snapshot.context.retryCount }));
         (async () => {
           const choice = await p.select({

@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createActor, fromPromise } from 'xstate';
-import { buildConfigFromFlags, canSkipPrompts } from '../src/commands/install.js';
+import { buildConfigFromFlags, canSkipPrompts, resolveRetryMode, validatePrefillFlags } from '../src/commands/install.js';
 import { installMachine } from '../src/machine/install-machine.js';
 import type { DetectOutput, ScaffoldOutput, ValidateOutput } from '../src/machine/install-machine.types.js';
 import type { AuthConfig, ProjectInfo } from '../src/types.js';
+import { _resetOutputMode } from '../src/utils/output.js';
 
 function makePrefilledConfig(): AuthConfig {
   return {
@@ -66,12 +67,16 @@ describe('non-interactive install helpers', () => {
 
   beforeEach(() => {
     tempDir = mkdtempSync(join(tmpdir(), 'authkit-non-interactive-'));
+    _resetOutputMode();
+    delete process.env.CISCO_NO_PROMPT;
   });
 
   afterEach(() => {
     if (tempDir && existsSync(tempDir)) {
       rmSync(tempDir, { recursive: true, force: true });
     }
+    delete process.env.CISCO_NO_PROMPT;
+    _resetOutputMode();
   });
 
   test('canSkipPrompts returns true when required flags are provided', () => {
@@ -101,6 +106,44 @@ describe('non-interactive install helpers', () => {
         appType: 'web-app',
       }),
     ).toBe(false);
+  });
+
+  test('validatePrefillFlags returns missing required fields when incomplete', () => {
+    const result = validatePrefillFlags({
+      framework: 'nextjs',
+      audience: 'workforce',
+    });
+
+    expect(result.isComplete).toBe(false);
+    expect(result.missing).toStrictEqual(['provider', 'appType']);
+  });
+
+  test('validatePrefillFlags marks config complete when all required fields exist', () => {
+    const result = validatePrefillFlags({
+      framework: 'nextjs',
+      audience: 'workforce',
+      provider: 'duo',
+      appType: 'web-app',
+    });
+
+    expect(result.isComplete).toBe(true);
+    expect(result.missing).toStrictEqual([]);
+  });
+
+  test('resolveRetryMode returns auto when --yes is enabled', () => {
+    expect(resolveRetryMode({ yes: true })).toBe('auto');
+  });
+
+  test('resolveRetryMode returns auto in JSON mode without --yes', () => {
+    process.env.CISCO_NO_PROMPT = '1';
+    _resetOutputMode();
+
+    expect(resolveRetryMode({ yes: false })).toBe('auto');
+  });
+
+  test('resolveRetryMode returns prompt in interactive mode without --yes', () => {
+    _resetOutputMode('human');
+    expect(resolveRetryMode({ yes: false })).toBe('prompt');
   });
 
   test('buildConfigFromFlags derives auth flow and detects project info', () => {
