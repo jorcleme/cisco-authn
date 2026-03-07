@@ -271,7 +271,7 @@ async function main() {
 
   console.log('');
   console.log('╔══════════════════════════════════════════════════════════════╗');
-  console.log('║         create-cisco-authkit  E2E Smoke Test                ║');
+  console.log('║         create-cisco-authn  E2E Smoke Test                ║');
   console.log('╚══════════════════════════════════════════════════════════════╝');
   console.log('');
 

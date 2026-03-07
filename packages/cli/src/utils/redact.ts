@@ -1,8 +1,3 @@
-/**
- * Credential redaction utilities.
- * Any debug/verbose output must run through redact() before printing.
- */
-
 const SECRET_KEYS = ['CISCO_CLIENT_SECRET', 'AUTH_SECRET', 'CLIENT_SECRET'];
 const REDACTED = '***REDACTED***';
 
@@ -42,3 +37,10 @@ export function redactObj(obj: Record<string, unknown>): Record<string, unknown>
   }
   return result;
 }
+
+export function maskClientId(clientId: string): string {
+  if (clientId.length <= 6) return `${clientId.slice(0, 2)}***`;
+  return `${clientId.slice(0, 3)}***${clientId.slice(-2)}`;
+}
+
+

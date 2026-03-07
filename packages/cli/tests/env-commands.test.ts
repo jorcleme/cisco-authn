@@ -23,7 +23,7 @@ import { _resetOutputMode } from '../src/utils/output.js';
 
 // ── Test fixture helpers ────────────────────────────────────────────────────
 
-const TEST_DIR = resolve(tmpdir(), `cisco-authkit-env-test-${process.pid}`);
+const TEST_DIR = resolve(tmpdir(), `cisco-authn-env-test-${process.pid}`);
 
 function makeStore(): EnvStore {
   // Create an EnvStore whose paths are redirected into our temp dir.

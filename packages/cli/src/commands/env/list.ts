@@ -1,14 +1,10 @@
 import * as p from '@clack/prompts';
 import { envStore } from '../../lib/env-store.js';
 import { isJsonMode, logJson } from '../../utils/output.js';
+import { maskClientId } from '../../utils/redact.js';
 
 function now() {
   return new Date().toISOString();
-}
-
-function maskClientId(clientId: string): string {
-  if (clientId.length <= 6) return `${clientId.slice(0, 2)}***`;
-  return `${clientId.slice(0, 3)}***${clientId.slice(-2)}`;
 }
 
 export async function runEnvListCommand(): Promise<void> {
