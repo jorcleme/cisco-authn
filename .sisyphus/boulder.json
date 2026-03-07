@@ -1,9 +1,9 @@
 {
-  "active_plan": "/home/jorcleme/dev/cisco/create-cisco-authkit/.sisyphus/plans/cisco-authkit-phase1.md",
-  "started_at": "2026-02-21T20:50:06.541Z",
+  "active_plan": "/home/jorcleme/dev/cisco/create-cisco-authkit/.sisyphus/plans/gap-remediation.md",
+  "started_at": "2026-03-07T02:35:36.102Z",
   "session_ids": [
-    "ses_37e21fe93ffecccntYYDJ5PNR1"
+    "ses_33a001a77ffeLBfHpSaBvAyJyI"
   ],
-  "plan_name": "cisco-authkit-phase1",
+  "plan_name": "gap-remediation",
   "agent": "atlas"
 }

@@ -4,10 +4,10 @@ A monorepo for Cisco authentication toolkit with OpenID Connect support.
 
 ## Packages
 
-| Package | Description |
-|---------|-------------|
-| `packages/cli` | `create-cisco-authn` — interactive scaffold CLI |
-| `packages/core` | `@cisco/authkit-core` — shared OIDC/session runtime (published to Cisco Artifactory) |
+| Package         | Description                                                                       |
+| --------------- | --------------------------------------------------------------------------------- |
+| `packages/cli`  | `create-cisco-authn` — interactive scaffold CLI                                   |
+| `packages/core` | `cisco-authn-core` — shared OIDC/session runtime (published to Cisco Artifactory) |
 
 ## Project Structure
 
@@ -15,7 +15,7 @@ A monorepo for Cisco authentication toolkit with OpenID Connect support.
 cisco-authn-monorepo/
 ├── packages/
 │   ├── cli/              # create-cisco-authn CLI
-│   ├── core/             # @cisco/authkit-core shared runtime
+│   ├── core/             # cisco-authn-core shared runtime
 │   └── ...               # Framework-specific packages
 ├── package.json          # Root workspaces configuration
 ├── turbo.json            # Turbo build pipeline
@@ -27,11 +27,11 @@ cisco-authn-monorepo/
 
 This monorepo supports two package managers. **Bun is canonical** (primary); pnpm is supported for contributors who prefer it.
 
-| | Bun | pnpm |
-|---|---|---|
-| Role | Primary / canonical | Secondary / contributor |
-| Lockfile | `bun.lockb` (committed) | `pnpm-lock.yaml` (gitignored) |
-| Workspace config | `package.json#workspaces` | `pnpm-workspace.yaml` |
+|                  | Bun                       | pnpm                          |
+| ---------------- | ------------------------- | ----------------------------- |
+| Role             | Primary / canonical       | Secondary / contributor       |
+| Lockfile         | `bun.lock` (committed)    | `pnpm-lock.yaml` (gitignored) |
+| Workspace config | `package.json#workspaces` | `pnpm-workspace.yaml`         |
 
 ### Bun (primary)
 
@@ -93,6 +93,7 @@ bun run lint
 This monorepo is organized using Bun workspaces. Each package in `packages/*` is automatically linked and managed.
 
 To add a new workspace package:
+
 1. Create a new directory in `packages/`
 2. Add a `package.json` with unique `name` and `version`
 3. Run `bun install` from the root
@@ -100,6 +101,7 @@ To add a new workspace package:
 ## Build System
 
 We use [Turbo](https://turbo.build) for efficient build orchestration:
+
 - **build**: Compiles packages (depends on dependencies being built first)
 - **dev**: Development mode (no caching)
 - **test**: Runs tests (caches results, depends on build)
@@ -149,6 +151,7 @@ bunx create-cisco-authn install --json | jq .type
 ```
 
 Example output:
+
 ```
 "cli:start"
 "detection:start"
@@ -173,7 +176,7 @@ bunx create-cisco-authn install --json 2>/dev/null | jq '{type, ts, level}'
 
 ## Artifactory Setup (prerequisite)
 
-Generated projects depend on `@cisco/authkit-core` via Cisco Artifactory. Before installing dependencies in a scaffolded project, configure your Artifactory credentials:
+Generated projects depend on `cisco-authn-core` via Cisco Artifactory. Before installing dependencies in a scaffolded project, configure your Artifactory credentials:
 
 1. Retrieve your token from the [Cisco Artifactory portal](https://repo-art.cisco.com)
 2. Fill in the `.npmrc` placeholders in your generated project:

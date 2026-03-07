@@ -56,9 +56,27 @@ Latest validation run passed:
 - `bun packages/cli/tests/e2e-smoke.ts` → 6/6 frameworks pass
 - `bun run build` in `packages/core` → success
 
+## Next-Phase Kickoff Update (2026-03-07)
+
+- Added deterministic retry behavior for non-interactive execution paths in `packages/cli/src/commands/install.ts`:
+  - `--yes` and JSON mode now auto-confirm `RETRY` in `awaitingRetry` (prevents hanging on prompt UIs in CI/headless runs)
+  - Interactive mode still uses the existing retry choice prompt (`retry`, `reprompt`, `cancel`)
+- Added install-flag validation helper + event emission:
+  - New `validatePrefillFlags()` helper computes missing required prefill fields
+  - Emits `install:flags-validated` event whenever install flags are provided (success/warn based on completeness)
+- Added unit coverage in `packages/cli/tests/non-interactive-install.test.ts`:
+  - `validatePrefillFlags` completeness/missing-field tests
+  - `resolveRetryMode` tests for `--yes`, JSON mode, and interactive mode behavior
+- Validation snapshot for this kickoff slice:
+  - `bun test packages/cli/tests/non-interactive-install.test.ts` → 12 pass
+  - `bun test packages/cli/tests/install-machine.test.ts packages/cli/tests/ndjson-emitter.test.ts packages/cli/tests/ndjson-ordering.test.ts packages/cli/tests/stream-separation.test.ts` → 30 pass
+  - `bun test packages/cli/tests` → 250 pass, 0 fail
+  - `bunx tsc --noEmit -p packages/cli/tsconfig.json` → success
+  - `bun run --cwd packages/cli build` → success
+
 ## Remaining Gaps for Full Phase 3 Completion
 
-- Promote machine-level retries to user-confirmed retry loops (`RETRY` flow) for full recoverability UX.
+- Add focused integration coverage for non-interactive retry orchestration in `runInstallCommand` (actor + prompt boundary behavior) to harden CI/headless regression detection.
 - Add interruption/resume persistence if required for long-running future tasks.
 - Expand contract tests to snapshot event ordering and stderr/stdout separation.
 - Add integration tests for `env` command routing and install prefill behavior.
