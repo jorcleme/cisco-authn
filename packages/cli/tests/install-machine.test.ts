@@ -279,4 +279,190 @@ describe('installMachine — awaitingRetry', () => {
 
     actor.stop();
   });
+
+  test('RETRY_WITH_REPROMPT from awaitingRetry transitions to prompting (clears retryFailedState)', async () => {
+    const actor = makeActor({
+      runScaffold: async () => {
+        const err = new Error('needs reprompt');
+        (err as unknown as Record<string, unknown>).retryable = true;
+        throw err;
+      },
+    });
+
+    const reachedPrompting = new Promise<void>((resolve) => {
+      let seenAwaitingRetry = false;
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (s === 'prompting' && !seenAwaitingRetry) {
+          // First prompting: send initial config
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'awaitingRetry') {
+          seenAwaitingRetry = true;
+          actor.send({ type: 'RETRY_WITH_REPROMPT' });
+        }
+        // Second time we reach prompting (after RETRY_WITH_REPROMPT)
+        if (s === 'prompting' && seenAwaitingRetry) {
+          resolve();
+        }
+      });
+    });
+
+    actor.start();
+    await reachedPrompting;
+
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('prompting');
+    expect(snap.context.retryFailedState).toBeNull();
+
+    actor.stop();
+  });
+
+  test('RETRY_WITH_REPROMPT followed by new PROMPT_DONE can complete successfully', async () => {
+    let scaffoldCalls = 0;
+    const actor = makeActor({
+      runScaffold: async () => {
+        scaffoldCalls++;
+        if (scaffoldCalls === 1) {
+          const err = new Error('first attempt failed');
+          (err as unknown as Record<string, unknown>).retryable = true;
+          throw err;
+        }
+        return { filesWritten: 2 };
+      },
+    });
+
+    const reachedFinal = new Promise<string>((resolve) => {
+      let seenAwaitingRetry = false;
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (s === 'prompting' && !seenAwaitingRetry) {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'awaitingRetry') {
+          seenAwaitingRetry = true;
+          actor.send({ type: 'RETRY_WITH_REPROMPT' });
+        }
+        if (s === 'prompting' && seenAwaitingRetry) {
+          // Re-prompt: send updated config
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'nextjs', appType: 'web-app', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'nextjs', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'done' || s === 'error' || s === 'cancelled') {
+          resolve(s);
+        }
+      });
+    });
+
+    actor.start();
+    const finalState = await reachedFinal;
+
+    expect(finalState).toBe('done');
+    expect(scaffoldCalls).toBe(2);
+
+    actor.stop();
+  });
+
+  test('RETRY_WITH_REPROMPT does not reset retryCount', async () => {
+    const actor = makeActor({
+      runScaffold: async () => {
+        const err = new Error('scaffold fail');
+        (err as unknown as Record<string, unknown>).retryable = true;
+        throw err;
+      },
+    });
+
+    const reachedSecondPrompting = new Promise<void>((resolve) => {
+      let seenAwaitingRetry = false;
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (s === 'prompting' && !seenAwaitingRetry) {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'awaitingRetry') {
+          seenAwaitingRetry = true;
+          actor.send({ type: 'RETRY_WITH_REPROMPT' });
+        }
+        if (s === 'prompting' && seenAwaitingRetry) {
+          resolve();
+        }
+      });
+    });
+
+    actor.start();
+    await reachedSecondPrompting;
+
+    // retryCount was incremented when entering awaitingRetry (1), not reset by RETRY_WITH_REPROMPT
+    expect(actor.getSnapshot().context.retryCount).toBe(1);
+
+    actor.stop();
+  });
+
+  test('DETECT_FAIL event with retryable:true transitions to awaitingRetry with retryFailedState=detecting', async () => {
+    const actor = makeActor({});
+
+    const reachedAwaitingRetry = new Promise<void>((resolve) => {
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (s === 'detecting') {
+          actor.send({ type: 'DETECT_FAIL', error: new Error('detection error'), retryable: true });
+        }
+        if (s === 'awaitingRetry') resolve();
+      });
+    });
+
+    actor.start();
+    await reachedAwaitingRetry;
+
+    const snap = actor.getSnapshot();
+    expect(snap.value).toBe('awaitingRetry');
+    expect(snap.context.retryFailedState).toBe('detecting');
+    expect(snap.context.retryCount).toBe(1);
+
+    actor.stop();
+  });
+
+  test('VALIDATE_FAIL event with retryable:false goes straight to error', async () => {
+    const actor = makeActor({});
+
+    const reachedFinal = new Promise<string>((resolve) => {
+      actor.subscribe((snapshot) => {
+        const s = String(snapshot.value);
+        if (s === 'prompting') {
+          actor.send({
+            type: 'PROMPT_DONE',
+            config: { framework: 'vanilla', appType: 'spa', provider: 'oidc', audience: 'workforce' } as never,
+            projectInfo: { framework: 'vanilla', srcDir: 'src' } as never,
+          });
+        }
+        if (s === 'validating') {
+          actor.send({ type: 'VALIDATE_FAIL', error: new Error('fatal validation'), retryable: false });
+        }
+        if (s === 'done' || s === 'error' || s === 'cancelled') resolve(s);
+      });
+    });
+
+    actor.start();
+    const finalState = await reachedFinal;
+
+    expect(finalState).toBe('error');
+    expect(actor.getSnapshot().context.retryFailedState).toBeNull();
+
+    actor.stop();
+  });
 });
