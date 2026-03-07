@@ -1,5 +1,5 @@
 # WorkOS CLI Architecture & UX Analysis
-## Comprehensive Research Report for create-cisco-authkit
+## Comprehensive Research Report for create-cisco-authn
 
 **Research Date:** March 6, 2026  
 **Repository:** https://github.com/workos/cli  

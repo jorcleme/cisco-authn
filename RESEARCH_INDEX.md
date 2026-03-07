@@ -1,7 +1,7 @@
 # WorkOS CLI Research — Complete Documentation Index
 
 ## Overview
-Comprehensive analysis of WorkOS CLI (v0.9.0) for adoption of best patterns into create-cisco-authkit. All analysis conducted March 6, 2026.
+Comprehensive analysis of WorkOS CLI (v0.9.0) for adoption of best patterns into create-cisco-authn. All analysis conducted March 6, 2026.
 
 ---
 
@@ -173,7 +173,7 @@ Comprehensive analysis of WorkOS CLI (v0.9.0) for adoption of best patterns into
 | Scope | workos/cli (v0.9.0) analysis |
 | Total Pages | ~8 pages (3 documents) |
 | Format | Markdown + plain text |
-| Storage | `/home/jorcleme/dev/cisco/create-cisco-authkit/` |
+| Storage | `/home/jorcleme/dev/cisco/create-cisco-authn/` |
 
 ---
 

@@ -3,7 +3,7 @@
               Executive Summary for Cisco AuthKit Team
 ================================================================================
 
-PROJECT: create-cisco-authkit
+PROJECT: create-cisco-authn
 DATE: March 6, 2026
 SOURCE: https://github.com/workos/cli (v0.9.0)
 
@@ -98,7 +98,7 @@ METRICS FOR SUCCESS
 ================================================================================
 
 □ Framework config eliminates all if (framework === ...) checks
-□ CLI works with piped output: npx create-cisco-authkit install | jq
+□ CLI works with piped output: npx create-cisco-authn install | jq
 □ Credentials never appear in stdout/logs (audit with grep)
 □ Non-interactive mode: WORKOS_NO_PROMPT=1 install --api-key ... | jq '.events[]'
 □ All 6 frameworks use identical config interface
@@ -120,7 +120,7 @@ DETAILED DOCUMENTS
    - Effort estimates + dependencies
    - Checklist for each pattern
 
-Location: /home/jorcleme/dev/cisco/create-cisco-authkit/
+Location: /home/jorcleme/dev/cisco/create-cisco-authn/
 
 ================================================================================
 NEXT STEPS

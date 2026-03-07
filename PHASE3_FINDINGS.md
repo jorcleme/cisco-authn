@@ -5,7 +5,7 @@
 - Task 7 baseline: yargs routing and env command group (`add`, `switch`, `list`, `remove`).
 - Task 8 integration: install command now runs through the XState machine actor with invoked services.
 - NDJSON event infrastructure: typed events, schema versioning (`schemaVersion: 1`), and payload redaction for secret-like keys.
-- Core package (`@cisco/authkit-core`) runtime utilities and tests.
+- Core package (`cisco-authn-core`) runtime utilities and tests.
 - Scaffolder hardening for Cisco Artifactory `.npmrc` generation and idempotent merge semantics.
 
 ## Architecture Decisions

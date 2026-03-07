@@ -1,14 +1,22 @@
-# cisco-authkit
+# cisco-authn-monorepo
 
 A monorepo for Cisco authentication toolkit with OpenID Connect support.
+
+## Packages
+
+| Package | Description |
+|---------|-------------|
+| `packages/cli` | `create-cisco-authn` — interactive scaffold CLI |
+| `packages/core` | `@cisco/authkit-core` — shared OIDC/session runtime (published to Cisco Artifactory) |
 
 ## Project Structure
 
 ```
-cisco-authkit/
+cisco-authn-monorepo/
 ├── packages/
-│   ├── cli/              # create-cisco-authkit CLI
-│   └── ...               # Other packages
+│   ├── cli/              # create-cisco-authn CLI
+│   ├── core/             # @cisco/authkit-core shared runtime
+│   └── ...               # Framework-specific packages
 ├── package.json          # Root workspaces configuration
 ├── turbo.json            # Turbo build pipeline
 ├── tsconfig.base.json    # Base TypeScript configuration
@@ -101,3 +109,80 @@ We use [Turbo](https://turbo.build) for efficient build orchestration:
 
 - [Bun Documentation](https://bun.sh)
 - [Turbo Documentation](https://turbo.build)
+
+---
+
+## CLI Usage
+
+### Scaffold a new project
+
+```bash
+bunx create-cisco-authn install
+```
+
+The interactive installer detects your framework, prompts for OIDC credentials, and writes auth files into your project.
+
+### `env` — Manage credential environments
+
+Store and switch between credential sets for dev, staging, and production:
+
+```bash
+# Add a named environment
+bunx create-cisco-authn env add staging
+
+# List all environments (* = active)
+bunx create-cisco-authn env list
+
+# Switch active environment (pre-fills credentials on next install)
+bunx create-cisco-authn env switch staging
+
+# Remove an environment
+bunx create-cisco-authn env remove staging
+```
+
+### JSON / CI mode
+
+Pass `--json` (or pipe stdout) to receive a structured NDJSON event stream — one JSON object per line:
+
+```bash
+bunx create-cisco-authn install --json | jq .type
+```
+
+Example output:
+```
+"cli:start"
+"detection:start"
+"detection:complete"
+"prompting:start"
+"prompting:complete"
+"scaffold:start"
+"scaffold:file"
+"scaffold:complete"
+"validation:start"
+"validation:complete"
+"done"
+```
+
+Human-readable output goes to **stderr**; machine-readable NDJSON goes to **stdout**. Pipe them independently:
+
+```bash
+bunx create-cisco-authn install --json 2>/dev/null | jq '{type, ts, level}'
+```
+
+---
+
+## Artifactory Setup (prerequisite)
+
+Generated projects depend on `@cisco/authkit-core` via Cisco Artifactory. Before installing dependencies in a scaffolded project, configure your Artifactory credentials:
+
+1. Retrieve your token from the [Cisco Artifactory portal](https://repo-art.cisco.com)
+2. Fill in the `.npmrc` placeholders in your generated project:
+
+```ini
+@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/
+//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken=<your-token>
+//repo-art.cisco.com/artifactory/api/npm/npm-remote/:email=<your-cisco-email>
+//repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true
+```
+
+> The `.npmrc` file is gitignored automatically by the scaffolder.

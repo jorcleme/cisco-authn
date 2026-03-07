@@ -1,7 +1,7 @@
 # Implementation Guide: Patterns to Adopt from WorkOS CLI
 
 ## Executive Summary
-This document outlines 5 critical patterns from WorkOS CLI that should be incorporated into create-cisco-authkit. These patterns have been battle-tested in production and provide significant UX/DX advantages.
+This document outlines 5 critical patterns from WorkOS CLI that should be incorporated into create-cisco-authn. These patterns have been battle-tested in production and provide significant UX/DX advantages.
 
 ---
 
@@ -144,7 +144,7 @@ function redactCredentials(obj: any): string {
 writeEnvLocal(dir, { API_KEY: key }); // Auto-adds to .gitignore
 
 // Keyring
-const entry = new Entry('cisco-authkit', 'credentials');
+const entry = new Entry('cisco-authn', 'credentials');
 entry.setPassword(JSON.stringify(creds)); // System keyring (or file fallback)
 ```
 
@@ -220,9 +220,9 @@ Non-TTY mode streams NDJSON (newline-delimited JSON):
 ## SUCCESS CRITERIA
 
 - [ ] Framework config eliminates all `if (framework === ...)` checks
-- [ ] `npx create-cisco-authkit install | jq` works without errors
+- [ ] `npx create-cisco-authn install | jq` works without errors
 - [ ] Credentials never appear in stdout/logs (audit with grep)
-- [ ] `WORKOS_NO_PROMPT=1 create-cisco-authkit install --api-key ... | jq '.events[]'` works
+- [ ] `WORKOS_NO_PROMPT=1 create-cisco-authn install --api-key ... | jq '.events[]'` works
 - [ ] State machine can pause/resume (optional for v1)
 - [ ] All 6 frameworks use same config interface
 
