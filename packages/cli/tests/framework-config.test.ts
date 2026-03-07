@@ -151,7 +151,7 @@ describe('framework-config.ts', () => {
       const config = getFrameworkConfig('sveltekit');
       expect(config.srcDir.probes[0].path).toBe('src/routes');
       expect(config.srcDir.probes[0].result).toBe('src');
-      expect(config.srcDir.fallback).toBe('');
+      expect(config.srcDir.fallback).toBe('src');
     });
 
     test('Next.js probes for src/app and src/pages', () => {
@@ -159,7 +159,7 @@ describe('framework-config.ts', () => {
       expect(config.srcDir.probes.length).toBe(2);
       expect(config.srcDir.probes[0].path).toBe('src/app');
       expect(config.srcDir.probes[1].path).toBe('src/pages');
-      expect(config.srcDir.fallback).toBe('');
+      expect(config.srcDir.fallback).toBe('src');
     });
 
     test('React Router probes for app/', () => {

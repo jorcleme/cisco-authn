@@ -229,8 +229,8 @@ describe('detect.ts', () => {
         expect(detectSrcDir(TEST_DIR, 'sveltekit')).toBe('src');
       });
 
-      test('returns "" when src/routes does not exist', () => {
-        expect(detectSrcDir(TEST_DIR, 'sveltekit')).toBe('');
+      test('returns "src" when src/routes does not exist (fallback)', () => {
+        expect(detectSrcDir(TEST_DIR, 'sveltekit')).toBe('src');
       });
     });
 
@@ -245,8 +245,8 @@ describe('detect.ts', () => {
         expect(detectSrcDir(TEST_DIR, 'nextjs')).toBe('src');
       });
 
-      test('returns "" when neither src/app nor src/pages exist', () => {
-        expect(detectSrcDir(TEST_DIR, 'nextjs')).toBe('');
+      test('returns "src" when neither src/app nor src/pages exist (fallback)', () => {
+        expect(detectSrcDir(TEST_DIR, 'nextjs')).toBe('src');
       });
     });
 

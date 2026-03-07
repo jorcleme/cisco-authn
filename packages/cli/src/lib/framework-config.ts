@@ -136,7 +136,7 @@ const FRAMEWORK_CONFIGS: FrameworkConfig[] = [
     },
     srcDir: {
       probes: [{ path: 'src/routes', result: 'src' }],
-      fallback: '',
+      fallback: 'src',
     },
     environment: {
       requiresServerSecret: true,
@@ -171,7 +171,7 @@ const FRAMEWORK_CONFIGS: FrameworkConfig[] = [
         { path: 'src/app', result: 'src' },
         { path: 'src/pages', result: 'src' },
       ],
-      fallback: '',
+      fallback: 'src',
     },
     environment: {
       requiresServerSecret: true,
