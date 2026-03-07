@@ -1,5 +1,5 @@
 {
-  "name": "@cisco/authkit-nextjs",
+  "name": "cisco-authn-nextjs",
   "version": "0.0.1",
   "private": false,
   "type": "module",
@@ -12,7 +12,7 @@
     "react": "^18.0.0"
   },
   "dependencies": {
-    "@cisco/authkit-core": "workspace:*"
+    "cisco-authn-core": "workspace:*"
   },
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts"

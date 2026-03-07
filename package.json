@@ -1,5 +1,5 @@
 {
-  "name": "cisco-authkit",
+  "name": "cisco-authn-monorepo",
   "version": "0.0.1",
   "description": "Cisco authentication toolkit with OpenID Connect support",
   "private": true,

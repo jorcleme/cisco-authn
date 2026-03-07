@@ -1,5 +1,5 @@
 {
-  "name": "@cisco-authkit/tanstack-start-template",
+  "name": "@cisco-authn/tanstack-start-template",
   "version": "1.0.0",
   "description": "Auth.js integration template for TanStack Start with Cisco Identity OIDC",
   "type": "module",

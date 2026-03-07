@@ -1,4 +1,4 @@
-// @cisco/authkit-core — session type definitions
+// cisco-authn-core — session type definitions
 
 export interface TokenSet {
   accessToken: string;

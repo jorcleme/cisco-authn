@@ -1,5 +1,5 @@
 {
-  "name": "@cisco/authkit-core",
+  "name": "cisco-authn-core",
   "version": "0.1.0",
   "description": "Shared OIDC session runtime for Cisco AuthKit integrations",
   "private": false,
@@ -13,7 +13,9 @@
       "types": "./dist/index.d.ts"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "publishConfig": {
     "registry": "https://repo-art.cisco.com/artifactory/api/npm/npm-remote/"
   },
@@ -27,7 +29,12 @@
     "typescript": "^5.5.0",
     "@types/node": "^22.0.0"
   },
-  "keywords": ["cisco", "authentication", "oidc", "session"],
+  "keywords": [
+    "cisco",
+    "authentication",
+    "oidc",
+    "session"
+  ],
   "author": "Cisco Systems",
   "license": "Apache-2.0"
 }

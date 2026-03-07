@@ -1,5 +1,5 @@
 {
-  "name": "@cisco/authkit-nuxt",
+  "name": "cisco-authn-nuxt",
   "version": "0.0.1",
   "private": false,
   "type": "module",
@@ -11,7 +11,7 @@
     "nuxt": "^3.0.0"
   },
   "dependencies": {
-    "@cisco/authkit-core": "workspace:*"
+    "cisco-authn-core": "workspace:*"
   },
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts"

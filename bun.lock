@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "cisco-authkit",
+      "name": "cisco-authn-monorepo",
       "devDependencies": {
         "@types/bun": "latest",
         "turbo": "^1.13.0",
@@ -13,10 +13,10 @@
       },
     },
     "packages/cli": {
-      "name": "create-cisco-authkit",
+      "name": "cisco-authn-cli",
       "version": "0.1.0",
       "bin": {
-        "create-cisco-authkit": "./dist/index.js",
+        "create-cisco-authn": "./dist/index.js",
       },
       "dependencies": {
         "@anthropic-ai/sdk": "^0.78.0",
@@ -34,7 +34,7 @@
       },
     },
     "packages/core": {
-      "name": "@cisco/authkit-core",
+      "name": "cisco-authn-core",
       "version": "0.1.0",
       "devDependencies": {
         "@types/node": "^22.0.0",
@@ -43,10 +43,10 @@
       },
     },
     "packages/nextjs": {
-      "name": "@cisco/authkit-nextjs",
+      "name": "cisco-authn-nextjs",
       "version": "0.0.1",
       "dependencies": {
-        "@cisco/authkit-core": "workspace:*",
+        "cisco-authn-core": "workspace:*",
       },
       "devDependencies": {
         "tsup": "^8.0.0",
@@ -58,10 +58,10 @@
       },
     },
     "packages/nuxt": {
-      "name": "@cisco/authkit-nuxt",
+      "name": "cisco-authn-nuxt",
       "version": "0.0.1",
       "dependencies": {
-        "@cisco/authkit-core": "workspace:*",
+        "cisco-authn-core": "workspace:*",
       },
       "devDependencies": {
         "tsup": "^8.0.0",
@@ -72,10 +72,10 @@
       },
     },
     "packages/sveltekit": {
-      "name": "@cisco/authkit-sveltekit",
+      "name": "cisco-authn-sveltekit",
       "version": "0.0.1",
       "dependencies": {
-        "@cisco/authkit-core": "workspace:*",
+        "cisco-authn-core": "workspace:*",
       },
       "devDependencies": {
         "tsup": "^8.0.0",
@@ -144,14 +144,6 @@
     "@babel/types": ["@babel/types@7.29.0", "", { "dependencies": { "@babel/helper-string-parser": "^7.27.1", "@babel/helper-validator-identifier": "^7.28.5" } }, "sha512-LwdZHpScM4Qz8Xw2iKSzS+cfglZzJGvofQICy7W7v4caru4EaAmyUuO6BGrbyQ2mYV11W0U8j5mBhd14dd3B0A=="],
 
     "@bomb.sh/tab": ["@bomb.sh/tab@0.0.12", "", { "peerDependencies": { "cac": "^6.7.14", "citty": "^0.1.6", "commander": "^13.1.0" }, "optionalPeers": ["cac", "citty", "commander"], "bin": { "tab": "dist/bin/cli.js" } }, "sha512-dYRwg4MqfHR5/BcTy285XOGRhjQFmNpaJBZ0tl2oU+RY595MQ5ApTF6j3OvauPAooHL6cfoOZMySQrOQztT8RQ=="],
-
-    "@cisco/authkit-core": ["@cisco/authkit-core@workspace:packages/core"],
-
-    "@cisco/authkit-nextjs": ["@cisco/authkit-nextjs@workspace:packages/nextjs"],
-
-    "@cisco/authkit-nuxt": ["@cisco/authkit-nuxt@workspace:packages/nuxt"],
-
-    "@cisco/authkit-sveltekit": ["@cisco/authkit-sveltekit@workspace:packages/sveltekit"],
 
     "@clack/core": ["@clack/core@0.4.1", "", { "dependencies": { "picocolors": "^1.0.0", "sisteransi": "^1.0.5" } }, "sha512-Pxhij4UXg8KSr7rPek6Zowm+5M22rbd2g1nfojHJkxp5YkFqiZ2+YLEM/XGVIzvGOcM0nqjIFxrpDwWRZYWYjA=="],
 
@@ -697,6 +689,16 @@
 
     "chownr": ["chownr@3.0.0", "", {}, "sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g=="],
 
+    "cisco-authn-cli": ["cisco-authn-cli@workspace:packages/cli"],
+
+    "cisco-authn-core": ["cisco-authn-core@workspace:packages/core"],
+
+    "cisco-authn-nextjs": ["cisco-authn-nextjs@workspace:packages/nextjs"],
+
+    "cisco-authn-nuxt": ["cisco-authn-nuxt@workspace:packages/nuxt"],
+
+    "cisco-authn-sveltekit": ["cisco-authn-sveltekit@workspace:packages/sveltekit"],
+
     "citty": ["citty@0.2.1", "", {}, "sha512-kEV95lFBhQgtogAPlQfJJ0WGVSokvLr/UEoFPiKKOXF7pl98HfUVUD0ejsuTCld/9xH9vogSywZ5KqHzXrZpqg=="],
 
     "client-only": ["client-only@0.0.1", "", {}, "sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA=="],
@@ -742,8 +744,6 @@
     "crc-32": ["crc-32@1.2.2", "", { "bin": { "crc32": "bin/crc32.njs" } }, "sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ=="],
 
     "crc32-stream": ["crc32-stream@6.0.0", "", { "dependencies": { "crc-32": "^1.2.0", "readable-stream": "^4.0.0" } }, "sha512-piICUB6ei4IlTv1+653yq5+KoqfBYmj9bw6LqXoOneTMDXk5nM1qt12mFW1caG3LlJXEKW1Bp0WggEmIfQB34g=="],
-
-    "create-cisco-authkit": ["create-cisco-authkit@workspace:packages/cli"],
 
     "croner": ["croner@9.1.0", "", {}, "sha512-p9nwwR4qyT5W996vBZhdvBCnMhicY5ytZkR4D1Xj0wuTDEiMnjwR57Q3RXYY/s0EpX6Ay3vgIcfaR+ewGHsi+g=="],
 

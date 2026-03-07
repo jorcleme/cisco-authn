@@ -1,10 +1,10 @@
 {
-  "name": "create-cisco-authkit",
+  "name": "cisco-authn-cli",
   "version": "0.1.0",
   "description": "Create a new Cisco Authentication Kit project",
   "private": false,
   "bin": {
-    "create-cisco-authkit": "./dist/index.js"
+    "create-cisco-authn": "./dist/index.js"
   },
   "main": "./dist/index.js",
   "files": [

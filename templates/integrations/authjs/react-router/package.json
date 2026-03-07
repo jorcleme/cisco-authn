@@ -1,5 +1,5 @@
 {
-  "name": "@cisco-authkit/react-router-template",
+  "name": "@cisco-authn/react-router-template",
   "version": "1.0.0",
   "description": "Auth.js integration template for React Router v7 with Cisco Identity OIDC",
   "type": "module",
