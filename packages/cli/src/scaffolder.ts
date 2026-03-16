@@ -216,6 +216,7 @@ function generateEnvLocal(
     CISCO_DISCOVERY_URL: vars.CISCO_DISCOVERY_URL,
     CISCO_CALLBACK_PATH: vars.CISCO_CALLBACK_PATH,
     CISCO_LOGOUT_PATH: vars.CISCO_LOGOUT_PATH,
+    ...(config.framework === 'nextjs' ? { AUTH_SECRET: '' } : {}),
   };
   writeEnvLocal(destDir, envVars);
 }
