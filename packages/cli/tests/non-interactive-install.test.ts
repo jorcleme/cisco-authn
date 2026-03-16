@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createActor, fromPromise } from 'xstate';
-import { buildConfigFromFlags, canSkipPrompts, resolveRetryMode, validatePrefillFlags } from '../src/commands/install.js';
+import * as copilotTokenManager from '../src/auth/copilot-token-manager.js';
+import * as copilotAuth from '../src/auth/github-copilot-auth.js';
+import { buildConfigFromFlags, canSkipPrompts, resolveRetryMode, runInstallCommand, validatePrefillFlags } from '../src/commands/install.js';
 import { installMachine } from '../src/machine/install-machine.js';
 import type { DetectOutput, ScaffoldOutput, ValidateOutput } from '../src/machine/install-machine.types.js';
 import type { AuthConfig, ProjectInfo } from '../src/types.js';
@@ -175,6 +177,23 @@ describe('non-interactive install helpers', () => {
     expect(projectInfo.packageManager).toBe('bun');
   });
 
+  test('buildConfigFromFlags returns root srcDir for root-level Next.js app directory', () => {
+    writeFileSync(join(tempDir, 'bun.lockb'), '');
+    mkdirSync(join(tempDir, 'app'), { recursive: true });
+
+    const { projectInfo } = buildConfigFromFlags(
+      {
+        framework: 'nextjs',
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+      },
+      tempDir,
+    );
+
+    expect(projectInfo.srcDir).toBe('');
+  });
+
   test('buildConfigFromFlags omits credentials when no credential flags are provided', () => {
     const { config } = buildConfigFromFlags(
       {
@@ -210,6 +229,89 @@ describe('non-interactive install helpers', () => {
         model: 'gpt-5.3-codex',
       }),
     ).toBe(true);
+  });
+
+  test('runInstallCommand completes without Copilot login when no LLM provider is available', async () => {
+    mkdirSync(join(tempDir, 'src', 'app'), { recursive: true });
+    writeFileSync(
+      join(tempDir, 'package.json'),
+      JSON.stringify(
+        {
+          name: 'non-interactive-next-app',
+          private: true,
+          dependencies: {
+            next: '16.0.0',
+            react: '19.0.0',
+            'react-dom': '19.0.0',
+          },
+        },
+        null,
+        2,
+      ),
+      'utf8',
+    );
+
+    await runInstallCommand({
+      cwd: tempDir,
+      intro: false,
+      yes: true,
+      framework: 'nextjs',
+      audience: 'workforce',
+      provider: 'duo',
+      appType: 'web-app',
+      clientId: 'flag-client-id',
+      clientSecret: 'flag-client-secret',
+      discoveryUrl: 'https://id.cisco.com/oauth2/default/.well-known/openid-configuration',
+    });
+
+    expect(existsSync(join(tempDir, 'src', 'auth.ts'))).toBe(true);
+    expect(existsSync(join(tempDir, 'src', 'proxy.ts'))).toBe(true);
+    expect(existsSync(join(tempDir, '.env.local'))).toBe(true);
+  });
+
+  test('runInstallCommand bootstraps device auth when no cache exists', async () => {
+    mkdirSync(join(tempDir, 'src', 'app'), { recursive: true });
+    writeFileSync(
+      join(tempDir, 'package.json'),
+      JSON.stringify({ name: 'bootstrap-next-app', private: true, dependencies: { next: '16.0.0', react: '19.0.0', 'react-dom': '19.0.0' } }, null, 2),
+      'utf8',
+    );
+
+    const getCopilotTokenMock = mock(async () => null);
+    const runCopilotDeviceAuthMock = mock(async () => ({
+      token: 'copilot-token',
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+      githubToken: 'github-token',
+      githubLogin: 'jordan_cisco',
+    }));
+    const saveCopilotTokenMock = mock(() => {});
+
+    mock.module('../src/auth/copilot-token-manager.js', () => ({
+      getCopilotToken: getCopilotTokenMock,
+      saveCopilotToken: saveCopilotTokenMock,
+    }));
+    mock.module('../src/auth/github-copilot-auth.js', () => ({
+      runCopilotDeviceAuth: runCopilotDeviceAuthMock,
+    }));
+
+    const { runInstallCommand: freshRunInstallCommand } = await import(`../src/commands/install.js?bootstrap=${Date.now()}`);
+
+    await freshRunInstallCommand({
+      cwd: tempDir,
+      intro: false,
+      yes: true,
+      framework: 'nextjs',
+      audience: 'workforce',
+      provider: 'duo',
+      appType: 'web-app',
+      clientId: 'flag-client-id',
+      clientSecret: 'flag-client-secret',
+      discoveryUrl: 'https://id.cisco.com/oauth2/default/.well-known/openid-configuration',
+    });
+
+    expect(getCopilotTokenMock).toHaveBeenCalled();
+    expect(runCopilotDeviceAuthMock).toHaveBeenCalled();
+    expect(saveCopilotTokenMock).toHaveBeenCalledWith('github-token', 'copilot-token', expect.any(Number));
   });
 });
 

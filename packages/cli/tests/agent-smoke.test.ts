@@ -76,14 +76,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  delete process.env.ANTHROPIC_API_KEY;
   _resetOutputMode();
 });
 
-describe('agent smoke — no API key (graceful fallback)', () => {
+describe('agent smoke — no copilot token (graceful fallback)', () => {
   test('machine skips agentExecution and goes directly to scaffolding', async () => {
-    delete process.env.ANTHROPIC_API_KEY;
-
     let agentCalled = false;
 
     const machine = installMachine.provide({
@@ -123,8 +120,6 @@ describe('agent smoke — no API key (graceful fallback)', () => {
   });
 
   test('agentFilesWritten remains null when agent is skipped', async () => {
-    delete process.env.ANTHROPIC_API_KEY;
-
     const machine = installMachine.provide({
       actors: {
         runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
@@ -204,16 +199,14 @@ describe('agent smoke — no API key (graceful fallback)', () => {
   });
 });
 
-describe('agent smoke — with API key (agent invoked)', () => {
+describe('agent smoke — with copilot token (agent invoked)', () => {
   test('machine routes through agentExecution and calls runAgent', async () => {
-    process.env.ANTHROPIC_API_KEY = 'test-key-smoke';
-
     let agentCalled = false;
 
     const machine = installMachine.provide({
       actors: {
         runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
-          async () => ({ token: null, skipped: true }),
+          async () => ({ token: 'copilot-token', skipped: false }),
         ),
         detectFramework: fromPromise<DetectOutput, { cwd: string }>(
           async () => ({ framework: 'nextjs', method: 'config-file', confidence: 'certain' }),
@@ -251,12 +244,10 @@ describe('agent smoke — with API key (agent invoked)', () => {
   });
 
   test('agentFilesWritten is set on context after agent completes', async () => {
-    process.env.ANTHROPIC_API_KEY = 'test-key-smoke';
-
     const machine = installMachine.provide({
       actors: {
         runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
-          async () => ({ token: null, skipped: true }),
+          async () => ({ token: 'copilot-token', skipped: false }),
         ),
         detectFramework: fromPromise<DetectOutput, { cwd: string }>(
           async () => ({ framework: 'nextjs', method: 'config-file', confidence: 'certain' }),
@@ -308,12 +299,10 @@ describe('agent smoke — with API key (agent invoked)', () => {
   });
 
   test('agent failure falls back to scaffolding and still reaches done', async () => {
-    process.env.ANTHROPIC_API_KEY = 'test-key-smoke';
-
     const machine = installMachine.provide({
       actors: {
         runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
-          async () => ({ token: null, skipped: true }),
+          async () => ({ token: 'copilot-token', skipped: false }),
         ),
         detectFramework: fromPromise<DetectOutput, { cwd: string }>(
           async () => ({ framework: 'nextjs', method: 'config-file', confidence: 'certain' }),
@@ -325,7 +314,7 @@ describe('agent smoke — with API key (agent invoked)', () => {
           copilotToken: string | null;
           model: string | null;
         }>(
-          async () => { throw new Error('Anthropic API unavailable'); },
+          async () => { throw new Error('Copilot API unavailable'); },
         ),
         runScaffold: fromPromise<ScaffoldOutput, { config: AuthConfig; projectInfo: ProjectInfo; cwd: string }>(
           async () => ({ filesWritten: 5 }),
@@ -385,7 +374,7 @@ describe('agent smoke — with API key (agent invoked)', () => {
     const emitter = new NDJSONEmitter();
 
     const output = captureStdout(() => {
-      emitter.emit(createEvent('agent:skipped', 'info', { reason: 'no-api-key' }));
+      emitter.emit(createEvent('agent:skipped', 'info', { reason: 'no-copilot-token' }));
     });
 
     const events = output
@@ -394,20 +383,18 @@ describe('agent smoke — with API key (agent invoked)', () => {
       .map((l) => JSON.parse(l) as { type: string; payload: Record<string, unknown> });
 
     expect(events[0]?.type).toBe('agent:skipped');
-    expect(events[0]?.payload.reason).toBe('no-api-key');
+    expect(events[0]?.payload.reason).toBe('no-copilot-token');
   });
 });
 
 describe('agent smoke — runAgent actor receives correct inputs', () => {
   test('runAgent receives config and projectInfo from machine context', async () => {
-    process.env.ANTHROPIC_API_KEY = 'test-key-smoke';
-
     let capturedInput: { config: AuthConfig; projectInfo: ProjectInfo; cwd: string } | null = null;
 
     const machine = installMachine.provide({
       actors: {
         runCopilotAuth: fromPromise<CopilotAuthOutput, { cwd: string }>(
-          async () => ({ token: null, skipped: true }),
+          async () => ({ token: 'copilot-token', skipped: false }),
         ),
         detectFramework: fromPromise<DetectOutput, { cwd: string }>(
           async () => ({ framework: 'nextjs', method: 'config-file', confidence: 'certain' }),

@@ -16,7 +16,6 @@
     "dev": "tsup --watch"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.78.0",
     "@clack/prompts": "^0.9.0",
     "picocolors": "^1.1.0",
     "xstate": "^5.28.0",

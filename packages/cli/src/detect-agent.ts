@@ -1,18 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import Anthropic from '@anthropic-ai/sdk';
+import { CopilotProvider } from './llm/providers/copilot-provider.js';
 import type { Framework } from './types.js';
 
-// ── Types ────────────────────────────────────────────────────────────────────
-
 export interface ProjectSnapshot {
-  /** Parsed package.json (dependencies + devDependencies only). */
   packageJson: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
-  /** Flat list of files/dirs at the project root (max 2 levels deep). */
   fileTree: string[];
-  /** Names of config files found at root. */
   configFiles: string[];
-  /** Deduplicated list of significant dependency names. */
   keyDependencies: string[];
 }
 
@@ -21,8 +15,6 @@ export interface AIDetectionResult {
   reasoning: string;
   confidence: 'certain' | 'likely';
 }
-
-// ── Snapshot builder ─────────────────────────────────────────────────────────
 
 const CONFIG_FILE_PATTERNS = [
   'svelte.config.js', 'svelte.config.ts', 'svelte.config.mjs',
@@ -47,6 +39,27 @@ const FRAMEWORK_DEPS = [
   'vite',
 ];
 
+const SYSTEM_PROMPT = `You are a JavaScript/TypeScript project analyzer. Your only job is to identify which frontend framework a project uses based on the project snapshot provided.
+
+Supported frameworks (you MUST return exactly one of these identifiers):
+- "sveltekit"
+- "nextjs"
+- "react-router"
+- "tanstack"
+- "react-spa"
+- "vanilla"
+
+Rules:
+1. If you see app.config.ts AND @tanstack/react-router or @tanstack/start -> "tanstack"
+2. If you see react-router.config.ts -> "react-router"
+3. If react-router AND @tanstack/react-router are both present but no config files -> "tanstack"
+4. If only react-router/react-router-dom present with no @tanstack -> "react-router"
+5. If react is present but no meta-framework -> "react-spa"
+6. If no React, but TypeScript present -> "vanilla"
+
+Respond with ONLY valid JSON matching this schema:
+{"framework": "<one of the 6 identifiers>", "reasoning": "<1-2 sentence explanation>", "confidence": "certain" | "likely"}`;
+
 export function buildProjectSnapshot(cwd: string): ProjectSnapshot {
   const pkgPath = join(cwd, 'package.json');
   const packageJson = existsSync(pkgPath)
@@ -67,12 +80,10 @@ export function buildProjectSnapshot(cwd: string): ProjectSnapshot {
             fileTree.push(`${entry.name}/${s.isDirectory() ? `${s.name}/` : s.name}`);
           }
         } catch {
-          // skip unreadable subdirs
         }
       }
     }
   } catch {
-    // skip unreadable root
   }
 
   const configFiles = CONFIG_FILE_PATTERNS.filter((f) => existsSync(join(cwd, f)));
@@ -83,41 +94,11 @@ export function buildProjectSnapshot(cwd: string): ProjectSnapshot {
   return { packageJson, fileTree, configFiles, keyDependencies };
 }
 
-// ── System prompt ─────────────────────────────────────────────────────────────
-
-const SYSTEM_PROMPT = `You are a JavaScript/TypeScript project analyzer. Your only job is to identify which frontend framework a project uses based on the project snapshot provided.
-
-Supported frameworks (you MUST return exactly one of these identifiers):
-- "sveltekit"     — SvelteKit (@sveltejs/kit, svelte.config.*)
-- "nextjs"        — Next.js (next, next.config.*)
-- "react-router"  — React Router v7 SSR framework mode (react-router.config.*, react-router v7+)
-- "tanstack"      — TanStack Start (@tanstack/start, @tanstack/react-router, app.config.ts)
-- "react-spa"     — Plain React SPA (react without a meta-framework, no SSR)
-- "vanilla"       — Vanilla JS/TS project (TypeScript or plain JS, no React)
-
-Rules:
-1. If you see app.config.ts AND @tanstack/react-router or @tanstack/start → "tanstack"
-2. If you see react-router.config.ts → "react-router"  
-3. If react-router AND @tanstack/react-router are both present but no config files → "tanstack" (TanStack embeds its own router)
-4. If only react-router/react-router-dom present with no @tanstack → "react-router"
-5. If react is present but no meta-framework → "react-spa"
-6. If no React, but TypeScript present → "vanilla"
-
-Respond with ONLY valid JSON matching this schema:
-{"framework": "<one of the 6 identifiers>", "reasoning": "<1-2 sentence explanation>", "confidence": "certain" | "likely"}`;
-
-// ── Main export ───────────────────────────────────────────────────────────────
-
-/**
- * Uses Claude to resolve ambiguous framework detection.
- * Called when code-based detection returns confidence === 'ambiguous' or 'likely'.
- *
- * Requires ANTHROPIC_API_KEY in the environment.
- * Returns null if the API key is missing or the request fails — callers must handle graceful degradation.
- */
-export async function detectFrameworkWithAI(cwd: string): Promise<AIDetectionResult | null> {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return null;
+export async function detectFrameworkWithAI(
+  cwd: string,
+  copilotToken: string | null,
+): Promise<AIDetectionResult | null> {
+  if (!copilotToken) return null;
 
   let snapshot: ProjectSnapshot;
   try {
@@ -126,6 +107,7 @@ export async function detectFrameworkWithAI(cwd: string): Promise<AIDetectionRes
     return null;
   }
 
+  const llmClient = new CopilotProvider(copilotToken);
   const userMessage = `Project snapshot:
 
 Config files found: ${snapshot.configFiles.length > 0 ? snapshot.configFiles.join(', ') : 'none'}
@@ -141,20 +123,20 @@ ${JSON.stringify({ dependencies: snapshot.packageJson.dependencies ?? {}, devDep
 Which framework is this project using?`;
 
   try {
-    const client = new Anthropic({ apiKey });
-
-    const message = await client.messages.create({
-      model: 'claude-haiku-4-5',
-      max_tokens: 256,
+    const response = await llmClient.complete({
+      model: 'gpt-5.3-codex',
+      max_tokens: 512,
       system: SYSTEM_PROMPT,
+      tools: [],
       messages: [{ role: 'user', content: userMessage }],
     });
 
-    const raw = message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
-
-    // Strip markdown code fences if present
+    const raw = response.content
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join('\n')
+      .trim();
     const jsonStr = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-
     const parsed = JSON.parse(jsonStr) as Partial<AIDetectionResult>;
 
     const validFrameworks: Framework[] = ['sveltekit', 'nextjs', 'react-router', 'tanstack', 'react-spa', 'vanilla'];
@@ -166,7 +148,6 @@ Which framework is this project using?`;
       confidence: parsed.confidence === 'certain' ? 'certain' : 'likely',
     };
   } catch {
-    // Network error, parse error, quota exceeded — all degrade gracefully
     return null;
   }
 }

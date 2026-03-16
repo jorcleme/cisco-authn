@@ -23,7 +23,7 @@ User runs: bunx create-cisco-authn install [flags]
                ▼
        ╔═══════════════╗
        ║   DETECTING   ║  → detect.ts: config files → package.json deps
-       ║               ║    If ambiguous → detect-agent.ts (Claude AI)
+       ║               ║    If ambiguous and Copilot token exists → detect-agent.ts
        ╚═══════╤═══════╝    Result: { framework, method, confidence }
                │
                ▼
@@ -34,8 +34,16 @@ User runs: bunx create-cisco-authn install [flags]
                │
                ▼
        ╔═══════════════════╗
-       ║  AGENT EXECUTION  ║  → ANTHROPIC_API_KEY present?
-       ║                   ║    YES → agent-runner.ts (Claude scaffolds files)
+       ║   COPILOT AUTH    ║  → cached Copilot token?
+       ║                   ║    YES → refresh/use token
+       ║                   ║    NO  → GitHub device flow + /user account check
+       ║                   ║          → require login ending in _cisco
+       ╚═══════╤═══════════╝
+               │
+               ▼
+       ╔═══════════════════╗
+       ║  AGENT EXECUTION  ║  → copilotToken present?
+       ║                   ║    YES → agent-runner.ts (Copilot scaffolds files)
        ║                   ║          → on success: jumps to VALIDATING
        ║                   ║          → on error: falls through to SCAFFOLDING
        ║                   ║    NO  → immediately falls through to SCAFFOLDING
@@ -87,11 +95,11 @@ detect.ts:detectFramework(cwd)
                                                                       │
       If confidence = 'likely' OR null ────────────────────────────▶ │
                                                                       ▼
-                                             detect-agent.ts:detectFrameworkWithAI(cwd)
+                                             detect-agent.ts:detectFrameworkWithAI(cwd, copilotToken)
                                                    │
-                                                   ├─ ANTHROPIC_API_KEY missing? → null
+                                                   ├─ No Copilot token? → null
                                                    ├─ Build project snapshot (files list, package.json, config files)
-                                                   ├─ Ask Claude to analyze snapshot
+                                                   ├─ Ask Copilot model to analyze snapshot
                                                    └─ Returns { framework, confidence } or null
                                                           │
                                                           ▼
@@ -104,7 +112,7 @@ detect.ts:detectFramework(cwd)
 |-------|---------|
 | `"config-file"` | Found a known config file (e.g., `next.config.ts`) |
 | `"package-json"` | Found a known dependency in `package.json` |
-| `"ai-agent"` | Claude resolved ambiguity |
+| `"ai-agent"` | Copilot resolved ambiguity |
 | `"manual"` | User selected from list |
 
 ---
@@ -114,11 +122,11 @@ detect.ts:detectFramework(cwd)
 ```
 agentExecution state enters:
         │
-        ├─ guard: not('hasApiKey')
-        │    = process.env.ANTHROPIC_API_KEY is empty/undefined
+        ├─ guard: not('hasLLMProvider')
+        │    = context.copilotToken is empty/undefined
         │    YES → immediately transition to 'scaffolding' (no agent runs)
         │
-        └─ API key present → invoke 'runAgent' actor
+        └─ Copilot token present → invoke 'runAgent' actor
                 │
                 ├─ agent-runner.ts:runAuthAgent(cwd, config, progressCb)
                 │    Builds system prompt (framework-aware)
@@ -278,8 +286,8 @@ detection:start                   ← entering 'detecting'
 prompting:start                   ← entering 'prompting'
   env:loaded                      ← (if active env found, mid-prompting)
   prompting:complete              ← PROMPT_DONE event sent to machine
-agent:start                       ← entering 'agentExecution' with API key
-  agent:progress                  ← (0–N, one per Claude tool call iteration)
+agent:start                       ← entering 'agentExecution' with Copilot token
+  agent:progress                  ← (0–N, one per Copilot tool call iteration)
   agent:complete | agent:error | agent:skipped
 scaffold:start                    ← entering 'scaffolding'
   scaffold:file                   ← (one per file written)
@@ -407,8 +415,8 @@ Error Hierarchy:
 
 | Decision | Source File | Key Logic |
 |----------|-------------|-----------|
-| Which framework? | `detect.ts` → `detect-agent.ts` | Config files → deps → Claude → manual |
-| Run Claude agent? | `machine/install-machine.ts` | `ANTHROPIC_API_KEY` present? |
+| Which framework? | `detect.ts` → `detect-agent.ts` | Config files → deps → Copilot → manual |
+| Run Copilot agent? | `machine/install-machine.ts` | `copilotToken` present? |
 | Which integration? | `types.ts:deriveIntegrationKey` | `appType` + `integration` choice |
 | Which templates? | `scaffolder.ts` | `framework` + `integrationKey` → 4-layer composition |
 | Credential source? | `commands/install.ts:mergeCredentials` | CLI flag > prompt > active env |
@@ -451,8 +459,8 @@ packages/
 │   ├── index.ts                        CLI entry, yargs command registration
 │   ├── types.ts                        AuthConfig, Framework, AuthFlow, TemplateVars
 │   ├── detect.ts                       Static framework detection
-│   ├── detect-agent.ts                 Claude AI framework detection fallback
-│   ├── agent-runner.ts                 Claude auth scaffolding agent
+│   ├── detect-agent.ts                 Copilot AI framework detection fallback
+│   ├── agent-runner.ts                 Copilot auth scaffolding agent
 │   ├── scaffolder.ts                   4-layer static template writer
 │   ├── prompts.ts                      Interactive prompt flow (@clack/prompts)
 │   ├── substitution.ts                 AuthConfig → TemplateVars builder

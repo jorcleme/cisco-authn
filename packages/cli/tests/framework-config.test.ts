@@ -154,11 +154,15 @@ describe('framework-config.ts', () => {
       expect(config.srcDir.fallback).toBe('src');
     });
 
-    test('Next.js probes for src/app and src/pages', () => {
+    test('Next.js probes for src/app, src/pages, app, and pages', () => {
       const config = getFrameworkConfig('nextjs');
-      expect(config.srcDir.probes.length).toBe(2);
+      expect(config.srcDir.probes.length).toBe(4);
       expect(config.srcDir.probes[0].path).toBe('src/app');
       expect(config.srcDir.probes[1].path).toBe('src/pages');
+      expect(config.srcDir.probes[2].path).toBe('app');
+      expect(config.srcDir.probes[2].result).toBe('');
+      expect(config.srcDir.probes[3].path).toBe('pages');
+      expect(config.srcDir.probes[3].result).toBe('');
       expect(config.srcDir.fallback).toBe('src');
     });
 

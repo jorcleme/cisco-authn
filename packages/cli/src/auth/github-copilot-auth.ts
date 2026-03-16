@@ -41,6 +41,10 @@ export interface GitHubAccessTokenResponse {
   scope: string;
 }
 
+export interface GitHubUserResponse {
+  login: string;
+}
+
 export interface CopilotTokenResponse {
   token: string;
   expires_at: number;
@@ -79,7 +83,8 @@ export class CopilotAuthError extends Error {
       | 'POLL_EXPIRED'
       | 'ACCESS_DENIED'
       | 'TOKEN_EXCHANGE_FAILED'
-      | 'NO_SUBSCRIPTION',
+      | 'NO_SUBSCRIPTION'
+      | 'INVALID_ACCOUNT',
   ) {
     super(message);
     this.name = 'CopilotAuthError';
@@ -260,6 +265,39 @@ export async function exchangeForCopilotToken(
   return data;
 }
 
+export async function fetchGitHubLogin(githubToken: string): Promise<string> {
+  const res = await fetch('https://api.github.com/user', {
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${githubToken}`,
+      'Accept': 'application/vnd.github+json',
+      'User-Agent': 'create-cisco-authn/0.1.0',
+    },
+  });
+
+  if (!res.ok) {
+    throw new CopilotAuthError(
+      `Failed to fetch GitHub user: HTTP ${res.status}`,
+      'TOKEN_EXCHANGE_FAILED',
+    );
+  }
+
+  const data = (await res.json()) as GitHubUserResponse;
+
+  if (!data.login) {
+    throw new CopilotAuthError(
+      'GitHub user response missing login field.',
+      'TOKEN_EXCHANGE_FAILED',
+    );
+  }
+
+  return data.login;
+}
+
+export function isCiscoGitHubLogin(login: string): boolean {
+  return /^[a-z0-9-]+_cisco$/i.test(login);
+}
+
 /**
  * High-level helper: run the full device auth flow end-to-end.
  *
@@ -271,7 +309,7 @@ export async function exchangeForCopilotToken(
 export async function runCopilotDeviceAuth(options: {
   onDeviceCode: (code: DeviceCodeResponse) => void;
   onWaiting?: () => void;
-}): Promise<{ token: string; expiresAt: number }> {
+}): Promise<{ token: string; expiresAt: number; githubToken: string; githubLogin: string }> {
   const deviceCodeResponse = await requestDeviceCode();
   options.onDeviceCode(deviceCodeResponse);
 
@@ -282,11 +320,22 @@ export async function runCopilotDeviceAuth(options: {
     options.onWaiting,
   );
 
+  const githubLogin = await fetchGitHubLogin(githubToken);
+
+  if (!isCiscoGitHubLogin(githubLogin)) {
+    throw new CopilotAuthError(
+      `Expected a Cisco GitHub account ending in _cisco, but authenticated as ${githubLogin}.`,
+      'INVALID_ACCOUNT',
+    );
+  }
+
   const copilotToken = await exchangeForCopilotToken(githubToken);
 
   return {
     token: copilotToken.token,
     expiresAt: copilotToken.expires_at,
+    githubToken,
+    githubLogin,
   };
 }
 

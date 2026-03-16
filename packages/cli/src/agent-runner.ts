@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve, relative, dirname } from 'node:path';
 import type { AgentLLMClient, LLMMessage, LLMTool, ContentBlock, LLMCompleteResult } from './llm/agent-llm-client.js';
-import { AnthropicProvider } from './llm/providers/anthropic-provider.js';
 import type { AuthConfig, ProjectInfo } from './types.js';
 import { buildProjectSnapshot } from './detect-agent.js';
 import type { AgentOutput } from './machine/install-machine.types.js';
@@ -132,9 +131,7 @@ export async function runAuthAgent(input: AgentRunInput): Promise<AgentOutput | 
 
   let llmClient = input.llmClient;
   if (!llmClient) {
-    const apiKey = process.env.ANTHROPIC_API_KEY;
-    if (!apiKey) return null;
-    llmClient = new AnthropicProvider(apiKey);
+    return null;
   }
 
   const messages: LLMMessage[] = [
@@ -147,8 +144,8 @@ export async function runAuthAgent(input: AgentRunInput): Promise<AgentOutput | 
   let filesWritten = 0;
   let iterations = 0;
 
-  const defaultModel = llmClient.providerName === 'anthropic' ? 'claude-haiku-4-5' : 'gpt-5.3-codex';
-  const fallbackModel = llmClient.providerName === 'anthropic' ? 'claude-haiku-4-5' : 'gpt-4o';
+  const defaultModel = 'gpt-5.3-codex';
+  const fallbackModel = 'gpt-4o';
   let model = input.model ?? defaultModel;
 
   try {

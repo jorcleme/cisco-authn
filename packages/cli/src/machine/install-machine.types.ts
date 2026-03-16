@@ -50,6 +50,11 @@ export interface DetectOutput {
   confidence: InstallContext['detectionConfidence'];
 }
 
+export interface DetectInput {
+  cwd: string;
+  copilotToken: string | null;
+}
+
 export interface CopilotAuthOutput {
   token: string | null;
   skipped: boolean;

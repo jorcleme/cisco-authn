@@ -4,6 +4,7 @@ import type {
   InstallContext,
   InstallEvent,
   MachineInput,
+  DetectInput,
   DetectOutput,
   CopilotAuthOutput,
   AgentOutput,
@@ -52,7 +53,7 @@ export const installMachine = setup({
         throw new Error('runCopilotAuth not implemented');
       },
     ),
-    detectFramework: fromPromise<DetectOutput, { cwd: string }>(
+    detectFramework: fromPromise<DetectOutput, DetectInput>(
       async ({ input: _input }) => {
         throw new Error('detectFramework not implemented');
       },
@@ -206,7 +207,7 @@ export const installMachine = setup({
       },
       invoke: {
         src: 'detectFramework',
-        input: ({ context }) => ({ cwd: context.cwd }),
+        input: ({ context }) => ({ cwd: context.cwd, copilotToken: context.copilotToken }),
         onDone: [
           {
             target: 'agentExecution',

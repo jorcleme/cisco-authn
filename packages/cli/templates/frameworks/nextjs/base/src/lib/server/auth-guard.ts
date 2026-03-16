@@ -13,7 +13,7 @@ import { auth } from '../../auth.js';
  *     return <div>Welcome, {session.user.name}</div>;
  *   }
  */
-export async function requireAuth(loginPath = '/api/auth/signin/cisco') {
+export async function requireAuth(loginPath = '/auth/signin') {
   const session = await auth();
   if (!session?.user) {
     redirect(loginPath);

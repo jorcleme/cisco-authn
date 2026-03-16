@@ -176,16 +176,20 @@ bunx create-cisco-authn install --json 2>/dev/null | jq '{type, ts, level}'
 
 ## Artifactory Setup (prerequisite)
 
-Generated projects depend on `cisco-authn-core` via Cisco Artifactory. Before installing dependencies in a scaffolded project, configure your Artifactory credentials:
+Generated projects depend on `cisco-authn-core` via Cisco Artifactory. The generated project `.npmrc` only maps the `@cisco` scope to the Cisco registry. Authenticate separately with your own Cisco Artifactory account before installing dependencies.
 
-1. Retrieve your token from the [Cisco Artifactory portal](https://repo-art.cisco.com)
-2. Fill in the `.npmrc` placeholders in your generated project:
+1. Sign in to Cisco Artifactory with your own user account or create your own read-only token from the [Cisco Artifactory portal](https://repo-art.cisco.com)
+2. Keep credentials in your user-level npm config (`~/.npmrc`) or use package-manager login — do not put personal tokens in the project `.npmrc`
+3. The generated project already includes this safe scoped registry mapping:
 
 ```ini
 @cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/
-//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken=<your-token>
-//repo-art.cisco.com/artifactory/api/npm/npm-remote/:email=<your-cisco-email>
-//repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true
 ```
 
-> The `.npmrc` file is gitignored automatically by the scaffolder.
+One safe login option is:
+
+```bash
+npm login --registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/ --scope=@cisco
+```
+
+> Never commit personal Artifactory tokens to the project `.npmrc` or source tree.

@@ -1,10 +1,7 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { exchangeForCopilotToken, type CopilotTokenResponse } from './github-copilot-auth.js';
-
-const CACHE_DIR = join(homedir(), '.cisco-authn');
-const CACHE_FILE = join(CACHE_DIR, 'copilot-token.json');
 
 const REFRESH_BUFFER_SECONDS = 300;
 
@@ -14,10 +11,19 @@ interface CachedToken {
   expiresAt: number;
 }
 
+function getCacheDir(): string {
+  return join(process.env.HOME ?? homedir(), '.cisco-authn');
+}
+
+function getCacheFile(): string {
+  return join(getCacheDir(), 'copilot-token.json');
+}
+
 function readCache(): CachedToken | null {
   try {
-    if (!existsSync(CACHE_FILE)) return null;
-    const raw = readFileSync(CACHE_FILE, 'utf8');
+    const cacheFile = getCacheFile();
+    if (!existsSync(cacheFile)) return null;
+    const raw = readFileSync(cacheFile, 'utf8');
     const parsed = JSON.parse(raw) as unknown;
     if (
       typeof parsed === 'object' &&
@@ -39,8 +45,12 @@ function readCache(): CachedToken | null {
 
 function writeCache(entry: CachedToken): void {
   try {
-    mkdirSync(CACHE_DIR, { recursive: true });
-    writeFileSync(CACHE_FILE, JSON.stringify(entry, null, 2), 'utf8');
+    const cacheDir = getCacheDir();
+    const cacheFile = getCacheFile();
+    mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
+    chmodSync(cacheDir, 0o700);
+    writeFileSync(cacheFile, JSON.stringify(entry, null, 2), 'utf8');
+    chmodSync(cacheFile, 0o600);
   } catch {
     // Cache write failures are non-fatal; token still works in-memory.
   }
@@ -82,8 +92,10 @@ export function saveCopilotToken(githubToken: string, copilotToken: string, expi
 
 export function clearCopilotToken(): void {
   try {
-    if (existsSync(CACHE_FILE)) {
-      writeFileSync(CACHE_FILE, '{}', 'utf8');
+    const cacheFile = getCacheFile();
+    if (existsSync(cacheFile)) {
+      writeFileSync(cacheFile, '{}', 'utf8');
+      chmodSync(cacheFile, 0o600);
     }
   } catch {
   }

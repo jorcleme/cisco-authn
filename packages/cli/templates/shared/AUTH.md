@@ -17,20 +17,21 @@
 
 ## Step 2: Configure Environment Variables
 
-Copy `.env.example` to `.env` and fill in your credentials:
+Copy `.env.example` to `.env.local` and fill in your credentials:
 
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
 
-Then edit `.env`:
+Then edit `.env.local`:
 ```
 CISCO_CLIENT_ID=<your-client-id-from-myid-sso>
 CISCO_CLIENT_SECRET=<your-client-secret-from-myid-sso>
 CISCO_DISCOVERY_URL={{CISCO_DISCOVERY_URL}}
+AUTH_SECRET=<generate-with-openssl-rand-base64-32>
 ```
 
-> **Security**: Never commit `.env` to version control. It is gitignored by default.
+> **Security**: Never commit `.env.local` to version control. It is gitignored by default.
 
 ## Step 2.5: Configure Cisco Artifactory for `@cisco` Packages
 
@@ -38,12 +39,17 @@ The generated project includes a scoped `.npmrc` for Cisco packages:
 
 ```ini
 @cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/
-//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken=<CISCO_ARTIFACTORY_TOKEN>
-//repo-art.cisco.com/artifactory/api/npm/npm-remote/:email=<CISCO_ARTIFACTORY_EMAIL>
-//repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true
 ```
 
-Update the placeholders with your Artifactory token and email before installing dependencies that include `@cisco/*` packages.
+Authenticate to Cisco Artifactory as yourself before installing dependencies that include `@cisco/*` packages. Use your own Cisco account or your own read-only Artifactory token — never a shared maintainer token.
+
+One safe option is to authenticate with your package manager against the Cisco registry, for example:
+
+```bash
+npm login --registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/ --scope=@cisco
+```
+
+If your team uses user-owned Artifactory tokens instead of interactive login, configure that token in your user-level npm config (`~/.npmrc`), not in this project.
 
 ## Step 3: How Auth Works in This App
 
@@ -58,17 +64,16 @@ Update the placeholders with your Artifactory token and email before installing 
 
 ## Protecting Routes
 
-Use `requireAuth()` in any page server load function:
+Use `requireAuth()` in server-side entry points for your framework.
 
 ```typescript
-// src/routes/dashboard/+page.server.ts
-import { requireAuth } from '$lib/server/auth';
-import type { PageServerLoad } from './$types';
+// Next.js: src/app/dashboard/page.tsx
+import { requireAuth } from '../lib/server/auth-guard';
 
-export const load: PageServerLoad = async (event) => {
-  const user = await requireAuth(event); // redirects to /auth/login if not authenticated
-  return { user };
-};
+export default async function DashboardPage() {
+  const session = await requireAuth();
+  return <pre>{JSON.stringify(session.user, null, 2)}</pre>;
+}
 ```
 
 ## Environment Variables Reference
@@ -78,5 +83,6 @@ export const load: PageServerLoad = async (event) => {
 | `CISCO_CLIENT_ID` | Yes | OAuth client ID from the Self-Service Tool (myid-sso) |
 | `CISCO_CLIENT_SECRET` | Yes | OAuth client secret from the Self-Service Tool (myid-sso) |
 | `CISCO_DISCOVERY_URL` | Yes | OIDC discovery endpoint |
+| `AUTH_SECRET` | Yes for Auth.js frameworks | Random secret used to encrypt sessions |
 | `CISCO_CALLBACK_PATH` | No | Default: `{{CISCO_CALLBACK_PATH}}` |
 | `CISCO_LOGOUT_PATH` | No | Default: `{{CISCO_LOGOUT_PATH}}` |

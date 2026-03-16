@@ -81,12 +81,12 @@ describe('E2E: Next.js authjs v5 scaffolding', () => {
       expect(existsSync(join(projectDir, 'src', 'auth.ts'))).toBe(true);
     });
 
-    test('src/middleware.ts is generated', () => {
-      expect(existsSync(join(projectDir, 'src', 'middleware.ts'))).toBe(true);
-    });
-
     test('src/proxy.ts is generated', () => {
       expect(existsSync(join(projectDir, 'src', 'proxy.ts'))).toBe(true);
+    });
+
+    test('src/middleware.ts is not generated for Next.js 16 projects', () => {
+      expect(existsSync(join(projectDir, 'src', 'middleware.ts'))).toBe(false);
     });
 
     test('src/types/next-auth.d.ts is generated', () => {
@@ -99,6 +99,18 @@ describe('E2E: Next.js authjs v5 scaffolding', () => {
 
     test('src/lib/server/auth-utils.ts is generated', () => {
       expect(existsSync(join(projectDir, 'src', 'lib', 'server', 'auth-utils.ts'))).toBe(true);
+    });
+
+    test('src/app/dashboard/page.tsx is generated', () => {
+      expect(existsSync(join(projectDir, 'src', 'app', 'dashboard', 'page.tsx'))).toBe(true);
+    });
+
+    test('src/app/auth/signin/page.tsx is generated', () => {
+      expect(existsSync(join(projectDir, 'src', 'app', 'auth', 'signin', 'page.tsx'))).toBe(true);
+    });
+
+    test('src/app/auth/signout/page.tsx is generated', () => {
+      expect(existsSync(join(projectDir, 'src', 'app', 'auth', 'signout', 'page.tsx'))).toBe(true);
     });
 
     test('src/lib/server/auth-flows/cisco-provider.ts is generated', () => {
@@ -169,31 +181,6 @@ describe('E2E: Next.js authjs v5 scaffolding', () => {
     });
   });
 
-  // ── middleware.ts content ────────────────────────────────────────────────────
-
-  describe('src/middleware.ts content (v5 API)', () => {
-    let content: string;
-    beforeAll(() => {
-      content = readFileSync(join(projectDir, 'src', 'middleware.ts'), 'utf8');
-    });
-
-    test('uses named export const middleware', () => {
-      expect(content).toContain('export const middleware');
-    });
-
-    test('does not use default export', () => {
-      expect(content).not.toContain('export default');
-    });
-
-    test('wraps auth() function', () => {
-      expect(content).toContain('auth(');
-    });
-
-    test('has matcher config', () => {
-      expect(content).toContain('matcher');
-    });
-  });
-
   // ── proxy.ts content ─────────────────────────────────────────────────────────
 
   describe('src/proxy.ts content', () => {
@@ -202,9 +189,8 @@ describe('E2E: Next.js authjs v5 scaffolding', () => {
       content = readFileSync(join(projectDir, 'src', 'proxy.ts'), 'utf8');
     });
 
-    test('re-exports auth from ./auth.js', () => {
-      expect(content).toContain('./auth.js');
-      expect(content).toContain('auth');
+    test('re-exports auth from ./auth.js as proxy', () => {
+      expect(content).toContain("export { auth as proxy } from './auth.js'");
     });
 
     test('has matcher config', () => {
@@ -279,8 +265,9 @@ describe('E2E: Next.js authjs v5 scaffolding', () => {
       expect(content).toContain('CISCO_DISCOVERY_URL=');
     });
 
-    test('contains AUTH_SECRET placeholder', () => {
+    test('contains generated AUTH_SECRET', () => {
       expect(content).toContain('AUTH_SECRET');
+      expect(content).not.toContain('AUTH_SECRET=\n');
     });
   });
 

@@ -85,7 +85,7 @@ const SCENARIOS: SmokeScenario[] = [
     keyFiles: [
       'src/auth.ts',
       'src/app/api/auth/[...nextauth]/route.ts',
-      'src/middleware.ts',
+      'src/proxy.ts',
     ],
   },
   {
@@ -242,8 +242,8 @@ async function runScenario(scenario: SmokeScenario): Promise<SmokeResult> {
     if (!npmrcContent.includes('@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/')) {
       failures.push('.npmrc missing @cisco Artifactory registry entry');
     }
-    if (!npmrcContent.includes('//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken={{CISCO_ARTIFACTORY_TOKEN}}')) {
-      failures.push('.npmrc missing Artifactory token placeholder');
+    if (npmrcContent.includes('_authToken') || npmrcContent.includes('always-auth')) {
+      failures.push('.npmrc should not contain credential placeholders or auth directives');
     }
   }
 

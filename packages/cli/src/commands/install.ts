@@ -12,11 +12,9 @@ import { runAuthAgent } from '../agent-runner.js';
 import { runCopilotDeviceAuth } from '../auth/github-copilot-auth.js';
 import {
   getCopilotToken,
-  saveCopilotToken,
-  hasCachedToken
+  saveCopilotToken
 } from '../auth/copilot-token-manager.js';
 import { CopilotProvider } from '../llm/providers/copilot-provider.js';
-import { AnthropicProvider } from '../llm/providers/anthropic-provider.js';
 import type { AgentLLMClient } from '../llm/agent-llm-client.js';
 import { getFrameworkConfig } from '../lib/framework-config.js';
 import { envStore } from '../lib/env-store.js';
@@ -149,8 +147,6 @@ export function buildConfigFromFlags(
 
 function resolveLLMClient(copilotToken: string | null): AgentLLMClient | null {
   if (copilotToken) return new CopilotProvider(copilotToken);
-  const anthropicKey = process.env.ANTHROPIC_API_KEY;
-  if (anthropicKey) return new AnthropicProvider(anthropicKey);
   return null;
 }
 
@@ -224,16 +220,14 @@ export async function runInstallCommand(
         async () => {
           emitter.emit(createEvent('copilot:auth-start', 'info', {}));
 
-          if (hasCachedToken()) {
-            const cached = await getCopilotToken();
-            if (cached) {
-              emitter.emit(
-                createEvent('copilot:auth-complete', 'success', {
-                  source: 'cache'
-                })
-              );
-              return { token: cached, skipped: false };
-            }
+          const cached = await getCopilotToken();
+          if (cached) {
+            emitter.emit(
+              createEvent('copilot:auth-complete', 'success', {
+                source: 'cache'
+              })
+            );
+            return { token: cached, skipped: false };
           }
 
           emitter.emit(createEvent('copilot:auth-device-code', 'info', {}));
@@ -243,7 +237,7 @@ export async function runInstallCommand(
             verificationUri: string;
           } | null = null;
 
-          const { token, expiresAt } = await runCopilotDeviceAuth({
+          const { token, expiresAt, githubToken, githubLogin } = await runCopilotDeviceAuth({
             onDeviceCode: (code) => {
               deviceCodeData = {
                 userCode: code.user_code,
@@ -272,20 +266,21 @@ export async function runInstallCommand(
             }
           });
 
-          saveCopilotToken('', token, expiresAt);
+          saveCopilotToken(githubToken, token, expiresAt);
           emitter.emit(
             createEvent('copilot:auth-complete', 'success', {
               source: 'device-flow',
-              userCode: deviceCodeData!.userCode
+              userCode: deviceCodeData!.userCode,
+              githubLogin
             })
           );
-          p.log.success('GitHub Copilot authorized');
+          p.log.success(`GitHub Copilot authorized for ${githubLogin}`);
 
           return { token, skipped: false };
         }
       ),
 
-      detectFramework: fromPromise<DetectOutput, { cwd: string }>(
+      detectFramework: fromPromise<DetectOutput, { cwd: string; copilotToken: string | null }>(
         async ({ input }) => {
           const detected = detectFramework(input.cwd);
 
@@ -305,7 +300,7 @@ export async function runInstallCommand(
             };
           }
 
-          const aiResult = await detectFrameworkWithAI(input.cwd);
+          const aiResult = await detectFrameworkWithAI(input.cwd, input.copilotToken);
           if (aiResult) {
             return {
               framework: aiResult.framework,
@@ -346,7 +341,7 @@ export async function runInstallCommand(
 
         const agentSpinner = p.spinner();
         agentSpinner.start(
-          `${llmClient.providerName === 'github-copilot' ? 'Copilot' : 'Claude'} is analyzing your project and preparing auth changes...`
+          'Copilot is analyzing your project and preparing auth changes...'
         );
         emitter.emit(
           createEvent('agent:start', 'info', {

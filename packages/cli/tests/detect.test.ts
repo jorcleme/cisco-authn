@@ -245,6 +245,16 @@ describe('detect.ts', () => {
         expect(detectSrcDir(TEST_DIR, 'nextjs')).toBe('src');
       });
 
+      test('returns "" when root app exists', () => {
+        makeDir('app');
+        expect(detectSrcDir(TEST_DIR, 'nextjs')).toBe('');
+      });
+
+      test('returns "" when root pages exists', () => {
+        makeDir('pages');
+        expect(detectSrcDir(TEST_DIR, 'nextjs')).toBe('');
+      });
+
       test('returns "src" when neither src/app nor src/pages exist (fallback)', () => {
         expect(detectSrcDir(TEST_DIR, 'nextjs')).toBe('src');
       });

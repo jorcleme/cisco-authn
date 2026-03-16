@@ -138,7 +138,8 @@ describe('scaffolder.ts', () => {
       expect(existsSync(join(destDir, '.npmrc'))).toBe(true);
       const npmrcContent = readFileSync(join(destDir, '.npmrc'), 'utf8');
       expect(npmrcContent).toContain('@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/');
-      expect(npmrcContent).toContain('//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken={{CISCO_ARTIFACTORY_TOKEN}}');
+      expect(npmrcContent).not.toContain('_authToken');
+      expect(npmrcContent).not.toContain('always-auth');
 
       // Verify .env.local was generated with credentials
       expect(existsSync(join(destDir, '.env.local'))).toBe(true);
@@ -660,6 +661,46 @@ describe('scaffolder.ts', () => {
       expect(registryMatches?.length).toBe(1);
     });
 
+    test('removes stale generated Artifactory auth placeholders from existing .npmrc', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        authFlow: 'auth-code-server',
+        framework: 'sveltekit',
+      };
+
+      const destDir = join(TEST_DIR, 'sanitized-npmrc-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(
+        join(destDir, '.npmrc'),
+        [
+          'registry=https://registry.npmjs.org/',
+          '@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/',
+          '//repo-art.cisco.com/artifactory/api/npm/npm-remote/:_authToken={{CISCO_ARTIFACTORY_TOKEN}}',
+          '//repo-art.cisco.com/artifactory/api/npm/npm-remote/:email={{CISCO_ARTIFACTORY_EMAIL}}',
+          '//repo-art.cisco.com/artifactory/api/npm/npm-remote/:always-auth=true',
+        ].join('\n'),
+        'utf8',
+      );
+
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'sveltekit', srcDir: 'src', packageManager: 'bun' },
+          overwrite: false,
+        },
+        destDir,
+      );
+
+      const npmrcContent = readFileSync(join(destDir, '.npmrc'), 'utf8');
+      expect(npmrcContent).toContain('registry=https://registry.npmjs.org/');
+      expect(npmrcContent).toContain('@cisco:registry=https://repo-art.cisco.com/artifactory/api/npm/npm-remote/');
+      expect(npmrcContent).not.toContain('_authToken');
+      expect(npmrcContent).not.toContain(':email=');
+      expect(npmrcContent).not.toContain('always-auth');
+    });
+
     test('adds required auth dependencies to existing package.json for Next.js authjs flow', async () => {
       const config: AuthConfig = {
         audience: 'workforce',
@@ -708,6 +749,9 @@ describe('scaffolder.ts', () => {
       const authTsContent = readFileSync(join(destDir, 'src', 'auth.ts'), 'utf8');
       expect(authTsContent).toContain("./lib/server/auth-flows/cisco-provider.js");
       expect(authTsContent).not.toContain('cookies:');
+
+      expect(existsSync(join(destDir, 'src', 'proxy.ts'))).toBe(true);
+      expect(existsSync(join(destDir, 'src', 'middleware.ts'))).toBe(false);
 
       const nextAuthTypesContent = readFileSync(
         join(destDir, 'src', 'types', 'next-auth.d.ts'),
@@ -820,6 +864,178 @@ describe('scaffolder.ts', () => {
       expect(packageJson.dependencies?.['next-auth']).toBe('^4.0.0');
       expect(packageJson.dependencies?.['@auth/core']).toBe('^0.34.3');
     });
+
+    test('adds required auth dependencies to existing package.json for SvelteKit authjs flow', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        authFlow: 'auth-code-server',
+        framework: 'sveltekit',
+      };
+
+      const destDir = join(TEST_DIR, 'sveltekit-existing-deps-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(
+        join(destDir, 'package.json'),
+        JSON.stringify(
+          {
+            name: 'sveltekit-existing-deps-project',
+            dependencies: {
+              '@sveltejs/kit': '^2.0.0',
+            },
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'sveltekit', srcDir: 'src', packageManager: 'bun' },
+          overwrite: true,
+        },
+        destDir,
+      );
+
+      const packageJson = JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8')) as {
+        dependencies?: Record<string, string>;
+      };
+
+      expect(packageJson.dependencies?.['@auth/core']).toBe('^0.34.3');
+      expect(packageJson.dependencies?.['@auth/sveltekit']).toBe('^1.11.1');
+    });
+
+    test('adds required auth dependencies to existing package.json for TanStack authjs flow', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'duo',
+        appType: 'web-app',
+        authFlow: 'auth-code-server',
+        framework: 'tanstack',
+      };
+
+      const destDir = join(TEST_DIR, 'tanstack-existing-deps-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(
+        join(destDir, 'package.json'),
+        JSON.stringify(
+          {
+            name: 'tanstack-existing-deps-project',
+            dependencies: {
+              '@tanstack/react-start': '^1.0.0',
+            },
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'tanstack', srcDir: 'src', packageManager: 'bun' },
+          overwrite: true,
+        },
+        destDir,
+      );
+
+      const packageJson = JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8')) as {
+        dependencies?: Record<string, string>;
+      };
+
+      expect(packageJson.dependencies?.['@auth/core']).toBe('^0.34.3');
+      expect(packageJson.dependencies?.['start-authjs']).toBe('^1.0.2');
+    });
+
+    test('adds required auth dependencies to existing package.json for oidc-client-ts flow', async () => {
+      const config: AuthConfig = {
+        audience: 'non-workforce',
+        provider: 'non-workforce',
+        appType: 'spa',
+        authFlow: 'auth-code-pkce',
+        framework: 'react-spa',
+      };
+
+      const destDir = join(TEST_DIR, 'react-spa-existing-deps-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(
+        join(destDir, 'package.json'),
+        JSON.stringify(
+          {
+            name: 'react-spa-existing-deps-project',
+            dependencies: {
+              react: '^19.0.0',
+            },
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'react-spa', srcDir: 'src', packageManager: 'bun' },
+          overwrite: true,
+        },
+        destDir,
+      );
+
+      const packageJson = JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8')) as {
+        dependencies?: Record<string, string>;
+      };
+
+      expect(packageJson.dependencies?.['oidc-client-ts']).toBe('^3.4.1');
+    });
+
+    test('adds required auth dependencies to existing package.json for node-saml flow', async () => {
+      const config: AuthConfig = {
+        audience: 'workforce',
+        provider: 'okta',
+        appType: 'web-app',
+        integration: 'saml',
+        authFlow: 'saml',
+        framework: 'nextjs',
+      };
+
+      const destDir = join(TEST_DIR, 'nextjs-saml-existing-deps-project');
+      mkdirSync(destDir, { recursive: true });
+      writeFileSync(
+        join(destDir, 'package.json'),
+        JSON.stringify(
+          {
+            name: 'nextjs-saml-existing-deps-project',
+            dependencies: {
+              next: '16.0.0',
+            },
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      await scaffold(
+        {
+          config,
+          projectInfo: { framework: 'nextjs', srcDir: 'src', packageManager: 'bun' },
+          overwrite: true,
+        },
+        destDir,
+      );
+
+      const packageJson = JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8')) as {
+        dependencies?: Record<string, string>;
+      };
+
+      expect(packageJson.dependencies?.['@node-saml/node-saml']).toBe('^5.1.0');
+      expect(packageJson.dependencies?.next).toBe('16.0.0');
+    });
   });
 });
 
@@ -879,27 +1095,53 @@ describe('Next.js authjs v5 upgrade', () => {
     expect(content).toContain('NextAuth(config)');
   });
 
-  // T4: middleware.ts uses named export (not default export)
-  test('T4: middleware.ts uses named export const middleware', async () => {
+  test('T4: middleware.ts is generated for Next 15 projects', async () => {
     const destDir = await scaffoldNextjs();
+    writeFileSync(
+      join(destDir, 'package.json'),
+      JSON.stringify({ name: 'test-app', dependencies: { next: '15.4.0' } }, null, 2),
+      'utf8',
+    );
+    await scaffold(
+      {
+        config: baseConfig,
+        projectInfo: { framework: 'nextjs', srcDir: 'src', packageManager: 'bun' },
+        overwrite: true,
+      },
+      destDir,
+    );
     const content = readFileSync(join(destDir, 'src', 'middleware.ts'), 'utf8');
     expect(content).toContain('export const middleware');
     expect(content).not.toContain('export default');
+    expect(existsSync(join(destDir, 'src', 'proxy.ts'))).toBe(false);
   });
 
-  // T5: middleware.ts wraps auth function call
-  test('T5: middleware.ts wraps auth(...) call', async () => {
-    const destDir = await scaffoldNextjs();
+  test('T5: middleware.ts wraps auth(...) call for Next 15 projects', async () => {
+    const destDir = join(TEST_DIR, `nextjs-v5-next15-${Date.now()}`);
+    mkdirSync(destDir, { recursive: true });
+    writeFileSync(
+      join(destDir, 'package.json'),
+      JSON.stringify({ name: 'test-app', dependencies: { next: '15.4.0' } }, null, 2),
+      'utf8',
+    );
+    await scaffold(
+      {
+        config: baseConfig,
+        projectInfo: { framework: 'nextjs', srcDir: 'src', packageManager: 'bun' },
+        overwrite: true,
+      },
+      destDir,
+    );
     const content = readFileSync(join(destDir, 'src', 'middleware.ts'), 'utf8');
     expect(content).toContain('auth(');
   });
 
-  // T6: proxy.ts is created alongside middleware.ts
   test('T6: proxy.ts is generated for Next.js 16+ compatibility', async () => {
     const destDir = await scaffoldNextjs();
     expect(existsSync(join(destDir, 'src', 'proxy.ts'))).toBe(true);
     const content = readFileSync(join(destDir, 'src', 'proxy.ts'), 'utf8');
-    expect(content).toContain('auth');
+    expect(content).toContain('export { auth as proxy }');
+    expect(existsSync(join(destDir, 'src', 'middleware.ts'))).toBe(false);
   });
 
   // T7: next-auth.d.ts uses @auth/core/jwt, not next-auth/jwt
@@ -961,8 +1203,7 @@ describe('Next.js authjs v5 upgrade', () => {
     expect(unresolved).toEqual([]);
   });
 
-  // T12: AUTH_SECRET placeholder written to .env.local
-  test('T12: .env.local contains AUTH_SECRET placeholder when credentials provided', async () => {
+  test('T12: .env.local contains generated AUTH_SECRET when credentials provided', async () => {
     const destDir = await scaffoldNextjs({
       credentials: {
         clientId: 'test-client-id',
@@ -972,5 +1213,29 @@ describe('Next.js authjs v5 upgrade', () => {
     });
     const envLocal = readFileSync(join(destDir, '.env.local'), 'utf8');
     expect(envLocal).toContain('AUTH_SECRET');
+    expect(envLocal).not.toContain('AUTH_SECRET=\n');
+  });
+
+  test('T13: root app Next.js projects scaffold into the project root', async () => {
+    const destDir = join(TEST_DIR, `nextjs-root-app-${Date.now()}`);
+    mkdirSync(join(destDir, 'app'), { recursive: true });
+    writeFileSync(
+      join(destDir, 'package.json'),
+      JSON.stringify({ name: 'root-app-test', dependencies: { next: '16.0.0' } }, null, 2),
+      'utf8',
+    );
+
+    await scaffold(
+      {
+        config: baseConfig,
+        projectInfo: { framework: 'nextjs', srcDir: '', packageManager: 'bun' },
+        overwrite: true,
+      },
+      destDir,
+    );
+
+    expect(existsSync(join(destDir, 'auth.ts'))).toBe(true);
+    expect(existsSync(join(destDir, 'app', 'api', 'auth', '[...nextauth]', 'route.ts'))).toBe(true);
+    expect(existsSync(join(destDir, 'proxy.ts'))).toBe(true);
   });
 });

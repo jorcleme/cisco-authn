@@ -10,4 +10,4 @@ export const isRetryable = ({ event }: { event: InstallEvent }): boolean =>
   'retryable' in event && event.retryable === true;
 
 export const hasLLMProvider = ({ context }: { context: InstallContext }): boolean =>
-  Boolean(context.copilotToken) || Boolean(process.env.ANTHROPIC_API_KEY);
+  Boolean(context.copilotToken);
