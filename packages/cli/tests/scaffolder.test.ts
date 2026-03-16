@@ -822,3 +822,155 @@ describe('scaffolder.ts', () => {
     });
   });
 });
+
+// ─── v5 upgrade tests ─────────────────────────────────────────────────────────
+describe('Next.js authjs v5 upgrade', () => {
+  const baseConfig: AuthConfig = {
+    audience: 'workforce',
+    provider: 'duo',
+    appType: 'web-app',
+    authFlow: 'auth-code-server',
+    framework: 'nextjs',
+  };
+
+  async function scaffoldNextjs(extraConfig: Partial<AuthConfig> = {}, dir?: string) {
+    const destDir = dir ?? join(TEST_DIR, `nextjs-v5-${Date.now()}`);
+    mkdirSync(destDir, { recursive: true });
+    writeFileSync(
+      join(destDir, 'package.json'),
+      JSON.stringify({ name: 'test-app', dependencies: { next: '16.0.0' } }, null, 2),
+      'utf8',
+    );
+    await scaffold(
+      {
+        config: { ...baseConfig, ...extraConfig },
+        projectInfo: { framework: 'nextjs', srcDir: 'src', packageManager: 'bun' },
+        overwrite: true,
+      },
+      destDir,
+    );
+    return destDir;
+  }
+
+  // T1: auth.ts uses NextAuthConfig (not NextAuthOptions)
+  test('T1: auth.ts imports NextAuthConfig, not NextAuthOptions', async () => {
+    const destDir = await scaffoldNextjs();
+    const content = readFileSync(join(destDir, 'src', 'auth.ts'), 'utf8');
+    expect(content).toContain('NextAuthConfig');
+    expect(content).not.toContain('NextAuthOptions');
+  });
+
+  // T2: auth.ts uses `config satisfies NextAuthConfig` pattern (not authOptions object)
+  test('T2: auth.ts exports config with satisfies NextAuthConfig', async () => {
+    const destDir = await scaffoldNextjs();
+    const content = readFileSync(join(destDir, 'src', 'auth.ts'), 'utf8');
+    expect(content).toContain('satisfies NextAuthConfig');
+    expect(content).not.toContain('authOptions');
+  });
+
+  // T3: auth.ts exports handlers, signIn, signOut, auth destructured from NextAuth(config)
+  test('T3: auth.ts destructures handlers/signIn/signOut/auth from NextAuth(config)', async () => {
+    const destDir = await scaffoldNextjs();
+    const content = readFileSync(join(destDir, 'src', 'auth.ts'), 'utf8');
+    expect(content).toContain('handlers');
+    expect(content).toContain('signIn');
+    expect(content).toContain('signOut');
+    expect(content).toContain('auth');
+    expect(content).toContain('NextAuth(config)');
+  });
+
+  // T4: middleware.ts uses named export (not default export)
+  test('T4: middleware.ts uses named export const middleware', async () => {
+    const destDir = await scaffoldNextjs();
+    const content = readFileSync(join(destDir, 'src', 'middleware.ts'), 'utf8');
+    expect(content).toContain('export const middleware');
+    expect(content).not.toContain('export default');
+  });
+
+  // T5: middleware.ts wraps auth function call
+  test('T5: middleware.ts wraps auth(...) call', async () => {
+    const destDir = await scaffoldNextjs();
+    const content = readFileSync(join(destDir, 'src', 'middleware.ts'), 'utf8');
+    expect(content).toContain('auth(');
+  });
+
+  // T6: proxy.ts is created alongside middleware.ts
+  test('T6: proxy.ts is generated for Next.js 16+ compatibility', async () => {
+    const destDir = await scaffoldNextjs();
+    expect(existsSync(join(destDir, 'src', 'proxy.ts'))).toBe(true);
+    const content = readFileSync(join(destDir, 'src', 'proxy.ts'), 'utf8');
+    expect(content).toContain('auth');
+  });
+
+  // T7: next-auth.d.ts uses @auth/core/jwt, not next-auth/jwt
+  test('T7: next-auth.d.ts augments @auth/core/jwt not next-auth/jwt', async () => {
+    const destDir = await scaffoldNextjs();
+    const content = readFileSync(join(destDir, 'src', 'types', 'next-auth.d.ts'), 'utf8');
+    expect(content).toContain("declare module '@auth/core/jwt'");
+    expect(content).not.toContain("declare module 'next-auth/jwt'");
+  });
+
+  // T8: auth-utils.ts is generated in lib/server/
+  test('T8: auth-utils.ts is generated in lib/server/', async () => {
+    const destDir = await scaffoldNextjs();
+    expect(existsSync(join(destDir, 'src', 'lib', 'server', 'auth-utils.ts'))).toBe(true);
+    const content = readFileSync(join(destDir, 'src', 'lib', 'server', 'auth-utils.ts'), 'utf8');
+    expect(content).toContain('getCurrentSession');
+    expect(content).toContain('isAuthenticated');
+  });
+
+  // T9: auth-guard.ts still present and uses v5 auth() import
+  test('T9: auth-guard.ts is generated and imports auth from correct path', async () => {
+    const destDir = await scaffoldNextjs();
+    expect(existsSync(join(destDir, 'src', 'lib', 'server', 'auth-guard.ts'))).toBe(true);
+    const content = readFileSync(join(destDir, 'src', 'lib', 'server', 'auth-guard.ts'), 'utf8');
+    expect(content).toContain('auth');
+  });
+
+  // T10: next-auth version is ^5.0.0-beta.25
+  test('T10: package.json gets next-auth@^5.0.0-beta.25', async () => {
+    const destDir = await scaffoldNextjs();
+    const pkg = JSON.parse(readFileSync(join(destDir, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>;
+    };
+    expect(pkg.dependencies?.['next-auth']).toBe('^5.0.0-beta.25');
+  });
+
+  // T11: no unresolved {{VAR}} placeholders in any generated file
+  test('T11: no unresolved {{VAR}} placeholders in generated files', async () => {
+    const destDir = await scaffoldNextjs({
+      credentials: {
+        clientId: 'test-client-id',
+        clientSecret: 'test-secret',
+        discoveryUrl: 'https://example.com/.well-known/openid-configuration',
+      },
+    });
+    const srcDir = join(destDir, 'src');
+    const unresolved: string[] = [];
+    function walk(dir: string) {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) { walk(full); continue; }
+        if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.tsx')) continue;
+        const txt = readFileSync(full, 'utf8');
+        const matches = txt.match(/\{\{[A-Z_]+\}\}/g);
+        if (matches) unresolved.push(`${full}: ${matches.join(', ')}`);
+      }
+    }
+    walk(srcDir);
+    expect(unresolved).toEqual([]);
+  });
+
+  // T12: AUTH_SECRET placeholder written to .env.local
+  test('T12: .env.local contains AUTH_SECRET placeholder when credentials provided', async () => {
+    const destDir = await scaffoldNextjs({
+      credentials: {
+        clientId: 'test-client-id',
+        clientSecret: 'test-secret',
+        discoveryUrl: 'https://example.com/.well-known/openid-configuration',
+      },
+    });
+    const envLocal = readFileSync(join(destDir, '.env.local'), 'utf8');
+    expect(envLocal).toContain('AUTH_SECRET');
+  });
+});

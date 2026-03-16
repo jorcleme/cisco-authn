@@ -15,7 +15,7 @@ export function substituteVars(template: string, vars: TemplateVars): string {
   if (missing.length > 0) {
     throw new Error(`Missing substitution variables: ${missing.join(', ')}`);
   }
-  return template.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => vars[key as keyof TemplateVars]);
+  return template.replace(/\{\{([A-Z_]+)\}\}/g, (_, key) => vars[key as keyof TemplateVars]!);
 }
 
 export function processTemplateFile(filePath: string, vars: TemplateVars): string {
