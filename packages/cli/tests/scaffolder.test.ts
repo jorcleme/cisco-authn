@@ -714,7 +714,7 @@ describe('scaffolder.ts', () => {
         'utf8',
       );
       expect(nextAuthTypesContent).toContain("declare module 'next-auth'");
-      expect(nextAuthTypesContent).toContain("declare module 'next-auth/jwt'");
+      expect(nextAuthTypesContent).toContain("declare module '@auth/core/jwt'");
 
       const providerContent = readFileSync(
         join(destDir, 'src', 'lib', 'server', 'auth-flows', 'cisco-provider.ts'),
