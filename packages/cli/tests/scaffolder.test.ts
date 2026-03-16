@@ -701,7 +701,7 @@ describe('scaffolder.ts', () => {
         dependencies?: Record<string, string>;
       };
 
-      expect(packageJson.dependencies?.['next-auth']).toBe('^4.24.13');
+      expect(packageJson.dependencies?.['next-auth']).toBe('^5.0.0-beta.25');
       expect(packageJson.dependencies?.['@auth/core']).toBe('^0.34.3');
       expect(packageJson.dependencies?.next).toBe('16.0.0');
 

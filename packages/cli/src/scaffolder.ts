@@ -20,7 +20,7 @@ const RUNTIME_DEPENDENCY_VERSIONS = {
   '@auth/core': '^0.34.3',
   '@auth/sveltekit': '^1.11.1',
   '@node-saml/node-saml': '^5.1.0',
-  'next-auth': '^4.24.13',
+  'next-auth': '^5.0.0-beta.25',
   'oidc-client-ts': '^3.4.1',
   'start-authjs': '^1.0.2',
 } as const;
